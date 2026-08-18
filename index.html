@@ -1,0 +1,1506 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Elians Rechenspiel</title>
+<style>
+/* ============================================================
+   ELIANS RECHENSPIEL – Zahlenraum bis 20
+   Single-File, keine externen Abhängigkeiten.
+   ============================================================ */
+:root{
+  --bg1:#eaf4ff; --bg2:#fff4e6;
+  --ink:#243352;
+  --blue:#2f7ff0; --blue-l:#bcdcff;
+  --orange:#ff8a2b; --orange-l:#ffd9b8;
+  --green:#25c07a; --green-l:#bff0da;
+  --red:#f2557a; --red-l:#ffd9e2;
+  --violet:#8b5cf6; --violet-l:#ddd2ff;
+  --grey:#c8d2e4;
+  --card:#ffffff;
+  --shadow:0 6px 0 rgba(36,51,82,.13);
+  --radius:22px;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  margin:0; font-family:"Nunito",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color:var(--ink); background:linear-gradient(160deg,var(--bg1),var(--bg2));
+  overflow:hidden; user-select:none; touch-action:manipulation;
+}
+button{font-family:inherit; cursor:pointer; border:none; background:none; color:inherit}
+#app{height:100dvh; display:flex; flex-direction:column; max-width:860px; margin:0 auto; position:relative}
+
+/* ---------- Kopfzeile ---------- */
+.toprow{display:flex; align-items:center; gap:10px; padding:8px 14px 0}
+.spacer{flex:1}
+.star-count{font-weight:900; font-size:22px; color:#f5a623}
+.icon-btn{
+  width:42px; height:42px; border-radius:15px; background:#ffffffcc; display:grid; place-items:center;
+  box-shadow:0 3px 0 rgba(36,51,82,.12); font-size:19px; flex:none;
+}
+.icon-btn:active{transform:translateY(2px); box-shadow:0 1px 0 rgba(36,51,82,.12)}
+
+/* ---------- Fortschritt = Rennstrecke ---------- */
+.trackbar{position:relative; margin:2px 14px 0; height:48px}
+.segments{position:absolute; left:0; right:0; bottom:0; display:flex; gap:3px; height:20px}
+.seg{flex:1; background:#dde5f2; border-radius:6px; transition:background .35s;
+  display:grid; place-items:center; font-size:12px; font-weight:900; color:#fff; line-height:1}
+.seg.ok{background:var(--green)} .seg.err{background:var(--red)}
+.seg.now{background:#fff; box-shadow:0 0 0 3px var(--violet-l), inset 0 0 0 2px var(--violet)}
+.kartmini{position:absolute; bottom:13px; width:58px; transition:left .6s cubic-bezier(.2,.9,.3,1.3)}
+.kartmini svg{width:100%; display:block}
+
+/* ---------- Hinweiszeile (immer oben) ---------- */
+.hintbar{display:flex; align-items:center; gap:8px; padding:4px 14px 0}
+.hintbar .buddy{width:40px; height:40px; flex:none}
+.bubble{
+  background:#fff; border-radius:16px; padding:6px 13px; font-size:18px; font-weight:800;
+  box-shadow:var(--shadow); position:relative;
+}
+.bubble::after{content:""; position:absolute; left:-8px; top:14px; border:8px solid transparent; border-right-color:#fff}
+.speakbtn{width:36px; height:36px; border-radius:12px; background:#ffffffcc; display:grid; place-items:center;
+  box-shadow:0 3px 0 rgba(36,51,82,.1); font-size:17px; flex:none}
+.speakbtn:active{transform:translateY(2px)}
+
+/* ---------- Bühne ---------- */
+main{flex:1; display:flex; flex-direction:column; align-items:center; padding:4px 12px; overflow:hidden}
+.stage{flex:1; width:100%; max-width:580px; margin:0 auto; display:flex; flex-direction:column; justify-content:center; gap:8px; min-height:0}
+
+/* ---------- Aufgabenkarte ---------- */
+.taskcard{
+  width:100%; background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow);
+  padding:12px; display:flex; flex-direction:column; align-items:center; gap:1px; position:relative;
+}
+.strategy-badge{
+  position:absolute; left:9px; top:9px; width:42px; height:42px; border-radius:13px;
+  display:grid; place-items:center; background:var(--violet-l);
+}
+.strategy-badge.anim{animation:pop .4s cubic-bezier(.2,.9,.3,1.6)}
+.strategy-badge svg{width:31px; height:31px}
+
+.row{display:flex; align-items:center; justify-content:center; gap:7px; flex-wrap:wrap; padding:4px 10px; border-radius:18px}
+.row.anim{animation:slideIn .45s cubic-bezier(.2,.9,.3,1.4)}
+.row.dim{opacity:.7}
+.arrow-down{font-size:18px; color:var(--grey); line-height:1; margin:-1px 0}
+.focus{border:4px solid #8b5cf640; border-radius:24px; padding:8px; background:#8b5cf608}
+.row.focus{padding:6px 12px}
+
+.num{font-size:38px; font-weight:900; line-height:1.05}
+.num.ten{color:var(--blue)} .num.one{color:var(--orange)} .num.res{color:var(--green)}
+.op{font-size:29px; font-weight:900; color:#93a3bd}
+
+.gap{
+  min-width:62px; height:56px; padding:0 7px; border-radius:16px; background:#f2f6fd;
+  border:4px dashed var(--grey); display:grid; place-items:center;
+  font-size:34px; font-weight:900; color:var(--ink); transition:.15s;
+}
+.gap.filled{border-style:solid; border-color:#9fb0cb; background:#fff}
+.gap.active{border-color:var(--violet); border-style:solid; background:#f7f3ff; box-shadow:0 0 0 6px #8b5cf626}
+.gap.ok{border-style:solid; border-color:var(--green); background:var(--green-l); color:#14915a}
+.gap.bad{border-color:var(--red); background:var(--red-l); animation:shake .4s}
+.gap .ghost{color:#c3cddd; font-weight:900}
+.mystery{background:#fff6d8; border:4px solid #ffd45e; color:#e0a100}
+
+/* ---------- Zwanzigerfeld ---------- */
+.fieldwrap{background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow); padding:8px 10px; width:100%}
+.frow{display:flex; align-items:center; gap:5px; margin:3px 0}
+.chip{
+  width:44px; height:30px; border-radius:11px; display:grid; place-items:center;
+  font-weight:900; font-size:17px; flex:none; background:transparent; color:#9fb0cb;
+}
+.chip.ten{background:var(--blue-l); color:#1b5fbd} .chip.one{background:var(--orange-l); color:#c2620d}
+.chip.add{background:var(--green-l); color:#14915a}
+.dots{display:flex; gap:4px; flex:1; justify-content:center}
+.dot{flex:1; aspect-ratio:1; max-width:24px; border-radius:50%; background:#eef3fb; border:3px solid #dde5f2; transition:.25s}
+.dot.ten{background:var(--blue); border-color:#1b5fbd}
+.dot.one{background:var(--orange); border-color:#c2620d}
+.dot.add{background:var(--green); border-color:#14915a}
+.dot.pulse{animation:pulse 1s ease-in-out infinite}
+.dot.ghost{background:#fff; border-style:dashed; border-color:var(--violet); opacity:.65}
+.dot.gone{background:#fff; border-color:#f6bccb; opacity:.8; position:relative}
+.dot.gone::after{content:""; position:absolute; inset:16%; background:
+  linear-gradient(45deg,transparent 43%,var(--red) 43%,var(--red) 57%,transparent 57%),
+  linear-gradient(-45deg,transparent 43%,var(--red) 43%,var(--red) 57%,transparent 57%);}
+.dot.res{background:var(--green); border-color:#14915a}
+.sep{width:11px}
+
+/* ---------- Teil-Ganzes-Balken ---------- */
+.pw{width:100%; display:flex; flex-direction:column; align-items:center; gap:5px}
+.pwbar{height:32px; border-radius:11px; display:grid; place-items:center; font-weight:900; font-size:19px; color:#fff}
+.pwwhole{background:var(--violet); width:100%}
+.pwparts{display:flex; gap:8px; width:100%}
+.pwp1{background:var(--blue)} .pwp2{background:var(--grey); color:#7d8aa3}
+.pwp2.known{background:var(--green); color:#fff}
+
+/* ---------- Strategieauswahl ---------- */
+.strats{display:flex; gap:8px; justify-content:center; flex-wrap:wrap; width:100%; max-width:360px; margin:0 auto}
+.strat{
+  flex:1 1 100px; max-width:132px; background:var(--card); border-radius:20px; box-shadow:var(--shadow);
+  padding:8px 4px 6px; display:flex; flex-direction:column; align-items:center; gap:2px;
+  border:4px solid transparent; transition:.15s;
+}
+.strat svg{width:52px; height:44px}
+.strat span{font-size:14px; font-weight:900; text-align:center; line-height:1.1}
+.strat:active{transform:translateY(3px); box-shadow:0 2px 0 rgba(36,51,82,.13)}
+.strat.wrong{animation:shake .45s; border-color:var(--red)}
+.strat.hint{border-color:var(--green)}
+
+/* ---------- Tastatur ---------- */
+.pad{width:100%; max-width:580px; margin:0 auto; padding:6px 12px calc(18px + env(safe-area-inset-bottom));
+  display:grid; grid-template-columns:repeat(6,1fr); gap:7px}
+.key{height:52px; border-radius:16px; background:var(--card); box-shadow:var(--shadow); font-size:27px; font-weight:900; display:grid; place-items:center}
+.key:active{transform:translateY(3px); box-shadow:0 2px 0 rgba(36,51,82,.13)}
+.key.del{background:var(--red-l); color:#c93a63}
+.key.ok{background:var(--green); color:#fff; box-shadow:0 6px 0 #17945c}
+.key.ok:active{box-shadow:0 2px 0 #17945c}
+
+/* ---------- Screens / Overlays ---------- */
+.overlay{position:absolute; inset:0; background:#243352cc; backdrop-filter:blur(3px); display:flex; align-items:center; justify-content:center; padding:16px; z-index:40}
+.panel{background:#fff; border-radius:28px; padding:20px; width:100%; max-width:620px; max-height:90%; overflow:auto; box-shadow:0 12px 40px #0004}
+.panel h2{margin:0 0 10px; font-size:25px}
+.panel h3{margin:18px 0 6px; font-size:17px; color:#7186a8; text-transform:uppercase; letter-spacing:.5px}
+.big-btn{background:var(--green); color:#fff; font-size:25px; font-weight:900; padding:14px 30px; border-radius:22px; box-shadow:0 6px 0 #17945c}
+.big-btn:active{transform:translateY(3px); box-shadow:0 3px 0 #17945c}
+.big-btn.ghostbtn{background:#eef3fb; color:var(--ink); box-shadow:0 6px 0 #ccd8ea; font-size:19px; padding:11px 20px}
+.start{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; text-align:center; padding:16px}
+.start h1{font-size:36px; margin:0; color:var(--blue); text-shadow:0 3px 0 #fff}
+.start p{font-size:18px; font-weight:800; color:#7186a8; margin:0}
+.stratrow{display:flex; gap:8px; flex-wrap:wrap; justify-content:center; max-width:520px}
+.stratrow>div{text-align:center; width:76px}
+.stratrow svg{width:46px; height:38px}
+.stratrow small{font-size:12px; font-weight:900; display:block}
+
+/* ---------- Rennen ---------- */
+.racetitle{text-align:center; font-size:23px; font-weight:900; color:var(--blue)}
+.keyhint{text-align:center; font-size:13px; font-weight:800; color:#9fb0cb}
+.racewrap{flex:1; display:flex; flex-direction:column; justify-content:center; gap:8px; padding:8px 12px; width:100%; max-width:640px; margin:0 auto}
+.minimap{position:relative; height:22px; background:#ffffffaa; border-radius:999px; box-shadow:inset 0 2px 4px rgba(36,51,82,.12)}
+.minidot{position:absolute; top:5px; width:12px; height:12px; border-radius:50%; margin-left:-6px; transition:left .12s linear; border:2px solid #fff}
+.minidot.me{width:16px; height:16px; top:3px; margin-left:-8px; box-shadow:0 0 0 2px #243352}
+.miniflag{position:absolute; right:2px; top:1px; font-size:15px}
+.gamearea{position:relative; height:200px; border-radius:20px; overflow:hidden; box-shadow:var(--shadow); background:#5c6b85}
+.road{position:absolute; inset:0; background:repeating-linear-gradient(90deg,#66748e 0 40px,#5c6b85 40px 80px)}
+.lanesep{position:absolute; left:0; right:0; height:3px; margin-top:-1px;
+  background:repeating-linear-gradient(90deg,#ffffff77 0 16px,transparent 16px 34px)}
+.goalline{position:absolute; top:0; bottom:0; width:16px; margin-left:-8px; transition:opacity .3s;
+  background:repeating-conic-gradient(#fff 0 25%,#243352 0 50%) 0 0/16px 16px}
+.racer{position:absolute; width:74px; margin-left:-37px; transform:translateY(-50%); transition:top .16s cubic-bezier(.2,.9,.3,1.4), opacity .2s}
+.racer svg{width:100%; display:block}
+.racer.boost{filter:drop-shadow(0 0 10px #ffd45e)}
+.racer.spin{animation:spin .45s linear 2}
+@keyframes spin{to{transform:translateY(-50%) rotate(360deg)}}
+.obj{position:absolute; font-size:26px; margin-left:-15px; transform:translateY(-50%); line-height:1; text-align:center; width:30px}
+.obj.puddle{width:46px; height:18px; margin-left:-23px; border-radius:50%; background:#1b2233; opacity:.85; box-shadow:0 0 0 3px #2b3448}
+.proj{position:absolute; font-size:24px; margin-left:-12px; transform:translateY(-50%); transition:left .5s linear; z-index:4}
+.countdown{position:absolute; inset:0; display:grid; place-items:center; font-size:64px; font-weight:900; color:#fff; text-shadow:0 4px 0 #0004; z-index:5}
+.boostmsg{position:absolute; left:50%; top:6px; transform:translateX(-50%); background:#ffd45e; color:#7a4b00; font-weight:900; font-size:18px; padding:4px 14px; border-radius:999px; z-index:6; animation:pop .4s}
+.controls{display:flex; align-items:center; gap:8px}
+.ctrlgroup{display:flex; gap:8px}
+.cbtn{width:62px; height:56px; border-radius:18px; background:var(--card); box-shadow:var(--shadow);
+  font-size:24px; font-weight:900; display:grid; place-items:center; position:relative; line-height:1}
+.cbtn:active{transform:translateY(3px); box-shadow:0 2px 0 rgba(36,51,82,.13)}
+.cbtn b{position:absolute; right:5px; bottom:2px; font-size:14px; color:#7186a8}
+.cbtn.turbo{background:#fff6d8}
+.cbtn.empty{opacity:.42}
+.bonuslist{display:flex; gap:10px; flex-wrap:wrap; justify-content:center}
+.bonus{background:#fff; border-radius:20px; box-shadow:var(--shadow); padding:12px 10px; width:136px; display:flex; flex-direction:column; align-items:center; gap:4px; border:4px solid transparent}
+.bonus:active{transform:translateY(3px)}
+.bonus .em{font-size:36px}
+.bonus b{font-size:17px}
+.bonus small{font-size:13px; color:#7186a8; font-weight:700; line-height:1.2}
+
+/* ---------- Elternbereich ---------- */
+.plist{display:flex; flex-direction:column}
+.prow{display:flex; align-items:center; gap:10px; padding:8px 2px; border-bottom:2px solid #eef3fb}
+.picon{width:34px; flex:none}
+.pname{font-size:16px; font-weight:900; display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.pstats{font-size:13px; font-weight:700; color:#7186a8; margin-top:1px}
+.pill{display:inline-block; padding:3px 9px; border-radius:999px; font-weight:900; font-size:13px}
+.pill.good{background:var(--green-l); color:#14915a}
+.pill.mid{background:#ffeec2; color:#b07800}
+.pill.low{background:var(--red-l); color:#c93a63}
+.mini-icon{width:32px; height:28px; vertical-align:middle}
+.toggle{display:inline-flex; align-items:center; gap:6px; background:#eef3fb; border-radius:999px; padding:5px 12px; font-weight:900; font-size:14px; margin:3px}
+.toggle.on{background:var(--green-l); color:#14915a}
+.errlist{display:flex; flex-wrap:wrap; gap:6px}
+.errtag{background:var(--red-l); color:#c93a63; font-weight:900; border-radius:10px; padding:5px 10px; font-size:15px}
+.sesslist{display:flex; gap:5px; flex-wrap:wrap}
+.sesspill{background:#eef3fb; border-radius:10px; padding:5px 9px; font-size:13px; font-weight:800}
+
+.confetti{position:absolute; top:-20px; width:12px; height:18px; border-radius:3px; z-index:60; animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg); opacity:.9}}
+@keyframes pop{0%{transform:scale(.5)}70%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-9px)}40%{transform:translateX(9px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+@keyframes slideIn{from{opacity:0; transform:translateY(-10px)}to{opacity:1; transform:none}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.hintbar .buddy{animation:bob 3s ease-in-out infinite}
+
+@media (max-height:720px){
+  .num{font-size:33px} .gap{height:48px; min-width:56px; font-size:29px} .op{font-size:25px}
+  .key{height:44px; font-size:22px} .strat svg{width:44px; height:36px} .dot{max-width:21px}
+  .gamearea{height:168px} .racer{width:62px; margin-left:-31px} .trackbar{height:42px} .kartmini{width:50px}
+  .cbtn{width:54px; height:48px; font-size:21px}
+  .pwbar{height:28px; font-size:17px} .strat{padding:6px 4px 5px} .strat span{font-size:13px}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+"use strict";
+
+/* ============================================================
+   1) STRATEGIEN + SYMBOLE
+   Neue Strategie ergänzen: Symbol hier, Eintrag in STRATEGIES,
+   Generator schreiben, Generator in GENERATORS eintragen.
+   ============================================================ */
+const ICON = {
+  auswendig:`<svg viewBox="0 0 100 80">
+      <path d="M50 8 a20 20 0 0 1 12 36 v6 h-24 v-6 a20 20 0 0 1 12 -36 z" fill="#ffd45e" stroke="#f0b400" stroke-width="4"/>
+      <rect x="38" y="56" width="24" height="7" rx="3.5" fill="#c8d2e4"/>
+      <rect x="41" y="66" width="18" height="7" rx="3.5" fill="#9fb0cb"/>
+      <path d="M18 20 l8 4 M82 20 l-8 4 M14 44 h9 M86 44 h-9" stroke="#f5a623" stroke-width="5" stroke-linecap="round"/>
+    </svg>`,
+  zerlegen: `<svg viewBox="0 0 100 80">
+      <rect x="26" y="4" width="48" height="20" rx="7" fill="#8b5cf6"/>
+      <path d="M50 26 v10" stroke="#b9c4d8" stroke-width="4" stroke-linecap="round" stroke-dasharray="5 6"/>
+      <rect x="4"  y="42" width="42" height="30" rx="9" fill="#2f7ff0"/>
+      <rect x="54" y="42" width="42" height="30" rx="9" fill="#ff8a2b"/>
+      <path d="M44 34 L30 38" stroke="#2f7ff0" stroke-width="5" stroke-linecap="round"/>
+      <path d="M56 34 L70 38" stroke="#ff8a2b" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="16" cy="57" r="4" fill="#fff"/><circle cx="28" cy="57" r="4" fill="#fff"/><circle cx="40" cy="57" r="4" fill="#fff"/>
+      <circle cx="66" cy="57" r="4" fill="#fff"/><circle cx="80" cy="57" r="4" fill="#fff"/>
+    </svg>`,
+  zehner:   `<svg viewBox="0 0 100 80">
+      <rect x="6" y="26" width="88" height="40" rx="8" fill="#eef3fb" stroke="#c8d2e4" stroke-width="3"/>
+      <circle cx="21" cy="40" r="6" fill="#2f7ff0"/><circle cx="38" cy="40" r="6" fill="#2f7ff0"/>
+      <circle cx="55" cy="40" r="6" fill="#2f7ff0"/><circle cx="72" cy="40" r="6" fill="#2f7ff0"/>
+      <circle cx="21" cy="55" r="6" fill="#2f7ff0"/><circle cx="38" cy="55" r="6" fill="#2f7ff0"/>
+      <circle cx="55" cy="55" r="6" fill="#25c07a"/><circle cx="72" cy="55" r="6" fill="#25c07a"/>
+      <path d="M50 4 v14 M43 12 l7 8 7 -8" stroke="#25c07a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    </svg>`,
+  fastzehn: `<svg viewBox="0 0 100 80">
+      <rect x="12" y="18" width="52" height="46" rx="10" fill="#2f7ff0"/>
+      <text x="38" y="52" font-family="Nunito,sans-serif" font-size="30" font-weight="900" fill="#fff" text-anchor="middle">10</text>
+      <circle cx="76" cy="28" r="17" fill="#ff5d8f"/>
+      <path d="M68 28 h16" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+      <path d="M20 70 h50" stroke="#c8d2e4" stroke-width="5" stroke-linecap="round"/>
+    </svg>`,
+  verdoppeln:`<svg viewBox="0 0 100 80">
+      <rect x="6"  y="22" width="34" height="40" rx="9" fill="#ff5d8f"/>
+      <rect x="60" y="22" width="34" height="40" rx="9" fill="#ff5d8f"/>
+      <circle cx="17" cy="36" r="4.5" fill="#fff"/><circle cx="29" cy="36" r="4.5" fill="#fff"/>
+      <circle cx="17" cy="50" r="4.5" fill="#fff"/><circle cx="29" cy="50" r="4.5" fill="#fff"/>
+      <circle cx="71" cy="36" r="4.5" fill="#fff"/><circle cx="83" cy="36" r="4.5" fill="#fff"/>
+      <circle cx="71" cy="50" r="4.5" fill="#fff"/><circle cx="83" cy="50" r="4.5" fill="#fff"/>
+      <path d="M46 36 h8 M46 48 h8" stroke="#93a3bd" stroke-width="5" stroke-linecap="round"/>
+    </svg>`,
+  umdrehen: `<svg viewBox="0 0 100 80">
+      <path d="M22 46 A28 28 0 0 1 78 46" fill="none" stroke="#25c07a" stroke-width="9" stroke-linecap="round"/>
+      <path d="M78 46 l-9 -12 M78 46 l12 -6" stroke="#25c07a" stroke-width="9" stroke-linecap="round" fill="none"/>
+      <circle cx="22" cy="60" r="15" fill="#2f7ff0"/>
+      <path d="M15 60h14M22 53v14" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="78" cy="60" r="15" fill="#ff5d8f"/>
+      <path d="M71 60h14" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+    </svg>`
+};
+
+const STRATEGIES = {
+  auswendig: {id:"auswendig", label:"Weiß ich!",  color:"#f5a623", icon:ICON.auswendig,  spoken:"Weiß ich auswendig"},
+  zerlegen:  {id:"zerlegen",  label:"Zerlegen",   color:"#8b5cf6", icon:ICON.zerlegen,   spoken:"Zerlegen"},
+  zehner:    {id:"zehner",    label:"Zum Zehner",color:"#25c07a", icon:ICON.zehner,     spoken:"bis zum Zehner rechnen"},
+  fastzehn:  {id:"fastzehn",  label:"Fast Zehn",  color:"#2f7ff0", icon:ICON.fastzehn,   spoken:"Fast zehn"},
+  verdoppeln:{id:"verdoppeln",label:"Verdoppeln", color:"#ff5d8f", icon:ICON.verdoppeln, spoken:"Verdoppeln"},
+  umdrehen:  {id:"umdrehen",  label:"Umdrehen",   color:"#00b8a9", icon:ICON.umdrehen,   spoken:"Umdrehen"}
+};
+const STRAT_IDS = Object.keys(STRATEGIES);
+
+/* ============================================================
+   2) AUFGABEN UND STRATEGIEN – getrennt voneinander
+   Eine Aufgabe ist nur ein Rechenausdruck. Welche Strategien
+   dazu passen, entscheidet PASST[id](aufgabe).
+   Zu jeder passenden Strategie baut BAU[id](aufgabe) die Schritte.
+   "Weiß ich!" passt immer.
+   ============================================================ */
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pick=arr=>arr[rnd(0,arr.length-1)];
+const N=(v,c)=>({t:"num",v,cls:c||""});
+const OP=v=>({t:"op",v});
+const G=(expect,cls)=>({t:"gap",expect,cls:cls||""});
+const MY=()=>({t:"mystery"});
+const cellArray=()=>new Array(20).fill("empty");
+const noChips=()=>[null,null];
+const paint=(c,from,count,cls)=>{ for(let i=0;i<count;i++) if(from+i>=0&&from+i<20) c[from+i]=cls; return c; };
+
+/* ---------- Aufgabe ---------- */
+function T(type,a,b){
+  const res = type==="plus" ? a+b : type==="minus" ? a-b : b-a;
+  const label = type==="plus" ? `${a} + ${b}` : type==="minus" ? `${a} − ${b}` : `${a} + ? = ${b}`;
+  return {type,a,b,res,label};
+}
+function baseRow(t){
+  if(t.type==="plus")  return [N(t.a),OP("+"),N(t.b)];
+  if(t.type==="minus") return [N(t.a),OP("−"),N(t.b)];
+  return [N(t.a,"ten"),OP("+"),MY(),OP("="),N(t.b)];
+}
+const RESROW = t => [OP("="),G(t.res,"res")];
+
+/* ---------- Grundmengen für die Anschauung ---------- */
+function baseCells(t){
+  const c=cellArray();
+  if(t.type==="plus"){ paint(c,0,t.a,"ten"); paint(c,t.a,t.b,"one"); }
+  else if(t.type==="minus"){ paint(c,0,t.a,"ten"); }
+  else { paint(c,0,t.a,"ten"); paint(c,t.a,t.res,"ghost"); }
+  return c;
+}
+
+/* ============================================================
+   Strategien: passt() + bau()
+   bau() liefert { extra:[Zeilen], cells(step), chips(step),
+                   partwhole(step)?, fillMystery? }
+   step 1 = erste Eingabezeile · gelöst ab step = Zeilenzahl
+   ============================================================ */
+const STRAT_LOGIC = {
+
+  /* --- Weiß ich! – passt immer, direkt zum Ergebnis --------- */
+  auswendig:{
+    passt: () => true,
+    bau(t){
+      return {
+        extra:[RESROW(t)],
+        cells(step){
+          if(step<1) return cellArray();
+          const c=baseCells(t);
+          if(t.type==="minus") paint(c,t.a-t.b,t.b,"gone");
+          return c;
+        },
+        chips:noChips
+      };
+    }
+  },
+
+  /* --- Zerlegen: 17 + 2 → 10 + 7 + 2 ----------------------- */
+  zerlegen:{
+    passt(t){
+      if(t.type==="plus"){
+        const big=Math.max(t.a,t.b), small=Math.min(t.a,t.b);
+        return big>=11 && big<=19 && small>=1 && small<=9 && (big-10)+small<=9;
+      }
+      if(t.type==="minus") return t.a>=11 && t.a<=19 && t.b>=1 && t.b<=t.a-10;
+      return false;
+    },
+    bau(t){
+      const plus=t.type==="plus";
+      const big=plus?Math.max(t.a,t.b):t.a;
+      const small=plus?Math.min(t.a,t.b):t.b;
+      const e=big-10;
+      return {
+        extra:[[G(10,"ten"),OP("+"),G(e,"one"),OP(plus?"+":"−"),N(small)],RESROW(t)],
+        cells(step){
+          const c=cellArray();
+          paint(c,0,10,"ten");
+          paint(c,10,e, step<2 ? "ten" : "one");
+          if(step>=2){
+            if(plus) paint(c,10+e,small,"add");
+            else for(let i=0;i<small;i++) c[10+e-1-i]="gone";
+          }
+          return c;
+        },
+        chips(step){
+          if(step<2) return noChips();
+          if(step<3) return [{v:10,c:"ten"},{v:e,c:"one"}];
+          return [{v:10,c:"ten"},{v:plus?e+small:e-small,c:"add"}];
+        }
+      };
+    }
+  },
+
+  /* --- Über den Zehner: 8 + 5 → 8 + 2 + 3 ; 13 − 5 → 13 − 3 − 2 */
+  zehner:{
+    passt(t){
+      if(t.type==="plus")  return t.a>=1&&t.a<=9 && t.b>=1&&t.b<=9 && t.a+t.b>10;
+      if(t.type==="minus") return t.a>=11&&t.a<=19 && t.b>=1&&t.b<=9 && t.a-t.b<10 && t.a-t.b>=0;
+      return false;
+    },
+    bau(t){
+      if(t.type==="plus"){
+        const toTen=10-t.a, rest=t.b-toTen;
+        return {
+          extra:[[N(t.a),OP("+"),G(toTen,"one"),OP("+"),G(rest,"add")],RESROW(t)],
+          cells(step){
+            const c=cellArray();
+            paint(c,0,t.a,"ten");
+            if(step>=2){ paint(c,t.a,toTen,"one"); paint(c,10,rest,"add"); }
+            return c;
+          },
+          chips(step){ return step<2 ? noChips() : [{v:10,c:"ten"},{v:rest,c:"add"}]; }
+        };
+      }
+      const first=t.a-10, rest=t.b-first;
+      return {
+        extra:[[N(t.a),OP("−"),G(first,"one"),OP("−"),G(rest,"add")],RESROW(t)],
+        cells(step){
+          const c=cellArray();
+          paint(c,0,t.a,"ten");
+          if(step>=2){ paint(c,10,first,"gone"); for(let i=0;i<rest;i++) c[9-i]="gone"; }
+          return c;
+        },
+        chips(step){ return step>=3 ? [{v:t.res,c:"add"},null] : noChips(); }
+      };
+    }
+  },
+
+  /* --- Fast Zehn: 6 + 9 → 6 + 10 − 1 ; 15 − 9 → 15 − 10 + 1 - */
+  fastzehn:{
+    passt(t){
+      if(t.type==="plus"){
+        const near = (t.b===8||t.b===9) ? t.b : ((t.a===8||t.a===9) ? t.a : 0);
+        if(!near) return false;
+        const x = near===t.b ? t.a : t.b;
+        return x>=1 && x<=10;
+      }
+      if(t.type==="minus") return (t.b===8||t.b===9) && t.a>=10 && t.a<=20;
+      return false;
+    },
+    bau(t){
+      if(t.type==="plus"){
+        const near = (t.b===8||t.b===9) ? t.b : t.a;
+        const x = near===t.b ? t.a : t.b;
+        const diff = 10-near;
+        return {
+          extra:[[N(x),OP("+"),G(10,"ten"),OP("−"),G(diff,"one")],RESROW(t)],
+          cells(step){
+            const c=cellArray();
+            paint(c,0,x,"ten");
+            if(step>=2){ paint(c,x,10,"add"); for(let i=0;i<diff;i++) c[x+9-i]="gone"; }
+            return c;
+          },
+          chips:noChips
+        };
+      }
+      const diff=10-t.b;
+      return {
+        extra:[[N(t.a),OP("−"),G(10,"ten"),OP("+"),G(diff,"add")],RESROW(t)],
+        cells(step){
+          const c=cellArray();
+          paint(c,0,t.a,"ten");
+          if(step>=2){ for(let i=0;i<10;i++) c[t.a-1-i]="gone"; paint(c,t.a-10,diff,"add"); }
+          return c;
+        },
+        chips:noChips
+      };
+    }
+  },
+
+  /* --- Verdoppeln: 8 + 8 direkt · 7 + 8 → 7 + 7 + 1 · 16 − 8 - */
+  verdoppeln:{
+    passt(t){
+      if(t.type==="plus")  return t.a===t.b || Math.abs(t.a-t.b)===1;
+      if(t.type==="minus") return t.b>=1 && t.a===2*t.b;
+      return t.b===2*t.a;                      /* 8 + ? = 16 */
+    },
+    bau(t){
+      /* reine Verdopplung / Halbierung: die Anschauung zeigt zwei gleiche Reihen */
+      if(t.type!=="plus" || t.a===t.b){
+        const half = t.type==="plus" ? t.a : (t.type==="minus" ? t.b : t.a);
+        return {
+          extra:[RESROW(t)],
+          cells(step){
+            const c=cellArray();
+            if(step<1) return c;
+            paint(c,0,half,"ten");
+            paint(c,10,half, t.type==="minus" ? "gone" : (t.type==="ergaenzen" ? "ghost" : "one"));
+            return c;
+          },
+          chips(step){
+            if(t.type==="plus") return step<1 ? noChips() : [{v:half,c:"ten"},{v:half,c:"one"}];
+            if(step<2) return noChips();
+            return t.type==="minus" ? [{v:t.res,c:"add"},null] : [null,{v:t.res,c:"add"}];
+          }
+        };
+      }
+      /* Fastverdoppeln */
+      const m=Math.min(t.a,t.b);
+      return {
+        extra:[[G(m,"ten"),OP("+"),G(m,"ten"),OP("+"),G(1,"add")],RESROW(t)],
+        cells(step){
+          const c=cellArray();
+          paint(c,0,m,"ten");
+          paint(c,10,m,"one");
+          if(step>=2) c[10+m]="add";
+          return c;
+        },
+        chips(step){ return step<2 ? noChips() : [{v:m,c:"ten"},{v:m,c:"one"}]; }
+      };
+    }
+  },
+
+  /* --- Umdrehen: 7 + ? = 15 → 15 − 7 ; 13 − 8 → 8 + ? = 13 -- */
+  umdrehen:{
+    passt(t){ return t.type==="ergaenzen" || t.type==="minus"; },
+    bau(t){
+      if(t.type==="ergaenzen"){
+        return {
+          fillMystery:t.res,
+          extra:[[G(t.b,""),OP("−"),G(t.a,"ten")],RESROW(t)],
+          cells(step){
+            const c=cellArray();
+            paint(c,0,t.a,"ten");
+            paint(c,t.a,t.res, step>=3 ? "res" : "ghost");
+            return c;
+          },
+          chips:noChips,
+          partwhole(step){ return {whole:t.b,p1:t.a,p2:t.res,known:step>=3}; }
+        };
+      }
+      return {
+        fillMystery:t.res,
+        extra:[[G(t.b,"ten"),OP("+"),MY(),OP("="),G(t.a,"")],RESROW(t)],
+        cells(step){
+          const c=cellArray();
+          paint(c,0,t.b,"ten");
+          paint(c,t.b,t.res, step>=3 ? "res" : "ghost");
+          return c;
+        },
+        chips:noChips,
+        partwhole(step){ return {whole:t.a,p1:t.b,p2:t.res,known:step>=3}; }
+      };
+    }
+  }
+};
+
+/* Welche Strategien passen zu dieser Aufgabe? */
+function passende(t){ return STRAT_IDS.filter(id=>STRAT_LOGIC[id].passt(t)); }
+
+/* Ansicht für Schritt 0: nur die Aufgabe, keine Hilfsmittel */
+const startView = t => ({rows:[baseRow(t)], cells:()=>cellArray(), chips:noChips});
+/* Ansicht nach der Strategiewahl */
+function buildView(t,id){
+  const b=STRAT_LOGIC[id].bau(t);
+  /* Schritt 0 ist immer hilfsmittelfrei – hier strukturell abgesichert */
+  return {rows:[baseRow(t)].concat(b.extra),
+          cells:step=>step<1?cellArray():b.cells(step),
+          chips:step=>step<1?noChips():b.chips(step),
+          partwhole:b.partwhole, fillMystery:b.fillMystery};
+}
+
+/* ============================================================
+   Aufgaben würfeln – pro Zielstrategie ein eigener Sampler.
+   Die erzeugte Aufgabe kann trotzdem zu mehreren Strategien passen.
+   ============================================================ */
+const SAMPLER={
+  auswendig(){
+    const k=rnd(0,3);
+    if(k===0) return T("plus",10,rnd(1,9));
+    if(k===1) return T("plus",rnd(1,9),10);
+    if(k===2) return T("minus",10+rnd(1,9),10);
+    const a=rnd(2,10); return T("plus",a,a);
+  },
+  zerlegen(){
+    if(Math.random()<0.5){
+      const a=rnd(11,18), e=a-10, b=rnd(1,9-e);
+      return Math.random()<0.25 ? T("plus",b,a) : T("plus",a,b);
+    }
+    const a=rnd(12,19), b=rnd(1,a-10);
+    return T("minus",a,b);
+  },
+  zehner(){
+    if(Math.random()<0.6){
+      const a=rnd(2,9), b=rnd(Math.max(2,11-a),9);
+      return T("plus",a,b);
+    }
+    const a=rnd(11,18), b=rnd(a-9,9);
+    return T("minus",a,b);
+  },
+  fastzehn(){
+    const near=pick([8,9]);
+    if(Math.random()<0.6){ const x=rnd(2,10); return Math.random()<0.3?T("plus",near,x):T("plus",x,near); }
+    return T("minus",rnd(11,20),near);
+  },
+  verdoppeln(){
+    const k=rnd(0,2);
+    if(k===0){ const a=rnd(2,10); return T("plus",a,a); }
+    if(k===1){ const m=rnd(2,9); return Math.random()<0.5?T("plus",m,m+1):T("plus",m+1,m); }
+    const b=rnd(2,10); return T("minus",2*b,b);
+  },
+  umdrehen(){
+    if(Math.random()<0.6){ const w=rnd(9,20), p=rnd(2,w-2); return T("ergaenzen",p,w); }
+    const a=rnd(11,20), b=rnd(Math.max(2,a-9),a-1);
+    return T("minus",a,b);
+  }
+};
+
+/* ============================================================
+   3) KART-GRAFIK
+   ============================================================ */
+const KART_TIERS=[
+  {body:"#8ea0bb", wheel:9,  spoiler:false, flame:false, star:false},
+  {body:"#2f7ff0", wheel:10, spoiler:false, flame:false, star:false},
+  {body:"#25c07a", wheel:11, spoiler:true,  flame:false, star:false},
+  {body:"#ff8a2b", wheel:12, spoiler:true,  flame:false, star:false},
+  {body:"#ff5d8f", wheel:13, spoiler:true,  flame:true,  star:false},
+  {body:"#ffcc33", wheel:14, spoiler:true,  flame:true,  star:true}
+];
+const tierOf=level=>Math.min(5,Math.max(0,Math.floor(level/2)));
+function kartSVG(level,opt){
+  opt=opt||{};
+  const t=KART_TIERS[tierOf(level)];
+  const body=opt.color||t.body;
+  const flame=(opt.boost||t.flame)?`
+    <path d="M14 36 q-12 -3 -14 4 q10 1 14 5 z" fill="#ff8a2b"/>
+    <path d="M14 40 q-9 -1 -10 5 q7 0 10 3 z" fill="#ffd45e"/>`:"";
+  const spoiler=t.spoiler?`<rect x="12" y="22" width="6" height="16" rx="3" fill="${body}"/><rect x="4" y="17" width="24" height="7" rx="3" fill="${body}"/>`:"";
+  const star=t.star?`<path d="M100 4 l3 7 8 1 -6 5 2 8 -7 -4 -7 4 2 -8 -6 -5 8 -1 z" fill="#fff" stroke="#f0b400" stroke-width="1.5"/>`:"";
+  const glow=opt.boost?`<ellipse cx="60" cy="46" rx="54" ry="13" fill="#ffd45e" opacity=".35"/>`:"";
+  return `<svg viewBox="0 0 120 66" aria-hidden="true">
+    <ellipse cx="64" cy="62" rx="46" ry="4" fill="#24335222"/>
+    ${glow}${flame}${spoiler}
+    <path d="M14 44 q2 -14 20 -14 h20 q8 -10 20 -10 h10 q10 0 16 10 h12 q6 0 6 6 v6 q0 4 -5 4 H18 q-4 0 -4 -4 z" fill="${body}"/>
+    <path d="M58 30 h16 q7 0 11 6 h-30 q1 -6 3 -6 z" fill="#ffffff" opacity=".85"/>
+    <circle cx="72" cy="23" r="8" fill="#fff"/>
+    <path d="M65 22 a7.5 7.5 0 0 1 14 0 z" fill="#243352"/>
+    <circle cx="36" cy="50" r="${t.wheel}" fill="#243352"/><circle cx="36" cy="50" r="${t.wheel-5}" fill="#c8d2e4"/>
+    <circle cx="92" cy="50" r="${t.wheel}" fill="#243352"/><circle cx="92" cy="50" r="${t.wheel-5}" fill="#c8d2e4"/>
+    ${star}
+  </svg>`;
+}
+
+/* ============================================================
+   4) SPIELSTAND
+   ============================================================ */
+const ROUND_LEN=10;
+const DEFAULT_STATS=()=>{
+  const s={}; STRAT_IDS.forEach(k=>s[k]={used:0,stars:0,missfit:0,calcErr:0}); return s;
+};
+const DEFAULT_ENABLED=()=>{ const e={}; STRAT_IDS.forEach(k=>e[k]=true); return e; };
+const store={
+  read(){ try{ return JSON.parse(localStorage.getItem("elian-rechenspiel")||"null"); }catch(e){ return null; } },
+  write(v){ try{ localStorage.setItem("elian-rechenspiel",JSON.stringify(v)); }catch(e){} }
+};
+const saved=store.read()||{};
+const mergeStats=old=>{
+  const s=DEFAULT_STATS();
+  STRAT_IDS.forEach(k=>{ if(old&&old[k]) Object.keys(s[k]).forEach(f=>{ if(typeof old[k][f]==="number") s[k][f]=old[k][f]; }); });
+  return s;
+};
+const state={
+  screen:"start",
+  sound: saved.sound!==false,
+  speech: saved.speech!==false,
+  totalStars: saved.totalStars||0,
+  level: saved.level||1,
+  bestPlace: saved.bestPlace||null,
+  stats: mergeStats(saved.stats),
+  enabled: Object.assign(DEFAULT_ENABLED(), saved.enabled||{}),
+  errLog: saved.errLog||[],
+  sessions: saved.sessions||[],
+  round:[], idx:0, step:0, results:[], correctCount:0, place:null, raceStars:0,
+  repeat:[],
+  task:null, view:null, chosen:null, fits:[], noAuswendig:false,
+  gaps:[], activeGap:0, wrongTries:0, stratTries:0, taskErrors:0,
+  msg:"", mood:"normal", justRevealed:null, hintStrat:null, bonus:null, showSolution:false
+};
+const persist=()=>store.write({
+  sound:state.sound, speech:state.speech, totalStars:state.totalStars, level:state.level,
+  bestPlace:state.bestPlace, stats:state.stats, enabled:state.enabled,
+  errLog:state.errLog.slice(0,24), sessions:state.sessions.slice(-12)
+});
+const activeIds=()=>{
+  const a=STRAT_IDS.filter(id=>state.enabled[id]);
+  return a.length?a:STRAT_IDS.slice();
+};
+const SOLVED = () => state.view.rows.length;
+
+/* ============================================================
+   5) TON + VORLESEN
+   ============================================================ */
+let actx=null;
+function tone(freq,dur,when,type,vol){
+  if(!state.sound) return;
+  try{
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    const t0=actx.currentTime+(when||0);
+    const o=actx.createOscillator(), g=actx.createGain();
+    o.type=type||"sine"; o.frequency.setValueAtTime(freq,t0);
+    g.gain.setValueAtTime(0,t0);
+    g.gain.linearRampToValueAtTime(vol||.18,t0+.02);
+    g.gain.exponentialRampToValueAtTime(.001,t0+dur);
+    o.connect(g); g.connect(actx.destination); o.start(t0); o.stop(t0+dur+.05);
+  }catch(e){}
+}
+const SFX={
+  tap(){tone(520,.08,0,"triangle",.08);},
+  good(){tone(660,.14,0);tone(880,.2,.1);},
+  step(){tone(740,.12,0,"triangle",.14);},
+  bad(){tone(200,.18,0,"sine",.12);},
+  win(){[523,659,784,1046].forEach((f,i)=>tone(f,.28,i*.11));},
+  engine(){tone(190,.22,0,"sawtooth",.07);}
+};
+function say(text){
+  if(!state.speech||!text) return;
+  try{
+    if(!window.speechSynthesis) return;
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(text.replace(/[🙂👀⭐🏎️🎉💪🌟👇]/g,"").trim());
+    u.lang="de-DE"; u.rate=.95; u.pitch=1.1;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+const spokenTask=t=>t.label.replace(/\+/g," plus ").replace(/−/g," minus ")
+  .replace(/=/g," ist gleich ").replace(/\?/g," wie viel ");
+
+/* ============================================================
+   6) BAUSTEINE
+   ============================================================ */
+const app=document.getElementById("app");
+const h=(tag,cls,html)=>{const e=document.createElement(tag); if(cls)e.className=cls; if(html!=null)e.innerHTML=html; return e;};
+
+const BUDDY=mood=>{
+  const eye = mood==="happy"
+    ? `<path d="M26 40 q6 -8 12 0" stroke="#243352" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M62 40 q6 -8 12 0" stroke="#243352" stroke-width="4" fill="none" stroke-linecap="round"/>`
+    : `<circle cx="33" cy="42" r="6" fill="#243352"/><circle cx="68" cy="42" r="6" fill="#243352"/><circle cx="35" cy="40" r="2" fill="#fff"/><circle cx="70" cy="40" r="2" fill="#fff"/>`;
+  const mouth = mood==="sad"
+    ? `<path d="M40 66 q10 -8 20 0" stroke="#243352" stroke-width="4" fill="none" stroke-linecap="round"/>`
+    : `<path d="M38 60 q12 14 24 0" stroke="#243352" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+  return `<svg class="buddy" viewBox="0 0 100 100">
+    <ellipse cx="50" cy="92" rx="26" ry="5" fill="#24335222"/>
+    <circle cx="50" cy="52" r="38" fill="#ffd45e"/><circle cx="50" cy="52" r="38" fill="none" stroke="#f0b400" stroke-width="4"/>
+    <path d="M22 24 l6 14 M78 24 l-6 14" stroke="#f0b400" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="22" cy="22" r="6" fill="#ff5d8f"/><circle cx="78" cy="22" r="6" fill="#2f7ff0"/>
+    ${eye}${mouth}
+    <circle cx="20" cy="62" r="6" fill="#ff8a2b" opacity=".5"/><circle cx="80" cy="62" r="6" fill="#ff8a2b" opacity=".5"/>
+  </svg>`;
+};
+
+function confetti(){
+  const cols=["#2f7ff0","#ff8a2b","#25c07a","#ff5d8f","#8b5cf6","#ffd45e"];
+  for(let i=0;i<46;i++){
+    const c=h("div","confetti");
+    c.style.left=Math.random()*100+"%";
+    c.style.background=cols[i%cols.length];
+    c.style.animationDuration=(1.6+Math.random()*1.4)+"s";
+    c.style.animationDelay=(Math.random()*.5)+"s";
+    app.appendChild(c);
+    setTimeout(()=>c.remove(),3600);
+  }
+}
+
+/* ============================================================
+   7) BILDSCHIRME
+   ============================================================ */
+function render(){
+  if(raceRAF){ cancelAnimationFrame(raceRAF); raceRAF=null; }
+  if(raceCleanup){ raceCleanup(); raceCleanup=null; }
+  app.innerHTML="";
+  if(state.screen==="start")  return renderStart();
+  if(state.screen==="play")   return renderPlay();
+  if(state.screen==="bonus")  return renderBonus();
+  if(state.screen==="race")   return renderRace();
+  if(state.screen==="result") return renderResult();
+}
+
+function renderStart(){
+  const s=h("div","start");
+  s.innerHTML=`
+    ${BUDDY("happy").replace('class="buddy"','class="buddy" style="width:92px;height:92px"')}
+    <h1>Rechen&shy;spiel</h1>
+    <p>Zahlen bis 20 &nbsp;·&nbsp; Level ${state.level}</p>`;
+  const row=h("div","stratrow");
+  activeIds().forEach(id=>{
+    const st=STRATEGIES[id];
+    row.appendChild(h("div","",`${st.icon}<small>${st.label}</small>`));
+  });
+  s.appendChild(row);
+  const b=h("button","big-btn","Los geht's!"); b.onclick=()=>{SFX.tap(); startRound();};
+  s.appendChild(b);
+  const row2=h("div"); row2.style.cssText="display:flex;gap:10px;margin-top:2px;flex-wrap:wrap;justify-content:center";
+  const sb=h("button","big-btn ghostbtn", state.sound?"🔊 Ton an":"🔇 Ton aus");
+  sb.onclick=()=>{state.sound=!state.sound; persist(); render();};
+  const pb=h("button","big-btn ghostbtn","👨‍👩‍👦 Für Eltern"); pb.onclick=openParents;
+  row2.appendChild(sb); row2.appendChild(pb); s.appendChild(row2);
+  s.appendChild(h("div","",`<div style="margin-top:2px;font-size:20px;font-weight:900;color:#f5a623">⭐ ${state.totalStars}</div>`));
+  app.appendChild(s);
+}
+
+function renderHead(){
+  const top=h("div","toprow");
+  const back=h("button","icon-btn","🏠"); back.onclick=()=>{state.screen="start"; render();};
+  const cog=h("button","icon-btn","⚙️"); cog.onclick=openParents;
+  top.appendChild(back); top.appendChild(h("div","spacer"));
+  top.appendChild(h("div","star-count",`⭐ ${state.totalStars}`));
+  top.appendChild(h("div","spacer")); top.appendChild(cog);
+  app.appendChild(top);
+
+  const tb=h("div","trackbar");
+  const segs=h("div","segments");
+  for(let i=0;i<ROUND_LEN;i++){
+    const r=state.results[i];
+    const cls = r==="ok" ? "seg ok" : r==="err" ? "seg err" : (i===state.idx ? "seg now" : "seg");
+    segs.appendChild(h("div",cls, r==="ok" ? "✓" : r==="err" ? "✗" : ""));
+  }
+  tb.appendChild(segs);
+  const kart=h("div","kartmini",kartSVG(state.correctCount));
+  kart.style.left=((state.idx/(ROUND_LEN-1))*86+7).toFixed(1)+"%";
+  kart.style.transform="translateX(-50%)";
+  tb.appendChild(kart);
+  app.appendChild(tb);
+
+  const hb=h("div","hintbar");
+  hb.innerHTML=BUDDY(state.mood);
+  if(state.msg) hb.appendChild(h("div","bubble",state.msg));
+  const sp=h("button","speakbtn","🔊");
+  sp.onclick=()=>{ SFX.tap(); say(state.msg+". "+spokenTask(state.task)); };
+  hb.appendChild(sp); hb.appendChild(h("div","spacer"));
+  app.appendChild(hb);
+}
+
+function renderPlay(){
+  const v=state.view;
+  renderHead();
+  const main=h("main");
+  const stage=h("div","stage");
+
+  const card=h("div","taskcard");
+  if(state.step>0 && state.chosen){
+    const st=STRATEGIES[state.chosen];
+    const badge=h("div","strategy-badge"+(state.justRevealed===1?" anim":""),st.icon);
+    badge.style.background=st.color+"22";
+    card.appendChild(badge);
+  }
+  const visibleRows=Math.min(state.step+1,v.rows.length);
+  for(let r=0;r<visibleRows;r++){
+    if(r>0) card.appendChild(h("div","arrow-down","▼"));
+    card.appendChild(renderRow(v.rows[r],r));
+  }
+  stage.appendChild(card);
+
+  /* Hilfsmittel erst nach der Strategiewahl */
+  if(state.step>=1){
+    if(v.partwhole) stage.appendChild(renderPartWhole(v.partwhole(state.step)));
+    stage.appendChild(renderField(v));
+  }
+
+  if(state.step===0){
+    const box=h("div","focus");
+    const s=h("div","strats");
+    activeIds().forEach(id=>{
+      if(id==="auswendig" && state.noAuswendig) return;
+      const st=STRATEGIES[id];
+      const b=h("button","strat"+(state.hintStrat===id?" hint":""),`${st.icon}<span>${st.label}</span>`);
+      b.onclick=()=>pickStrategy(id,b);
+      s.appendChild(b);
+    });
+    box.appendChild(s); stage.appendChild(box);
+  }
+
+  main.appendChild(stage);
+  app.appendChild(main);
+  const pad=renderPad();
+  if(!(state.step>0 && state.step<SOLVED())) pad.style.visibility="hidden";
+  app.appendChild(pad);
+  state.justRevealed=null;
+}
+
+function renderRow(tokens,rowIndex){
+  const v=state.view;
+  const active = rowIndex===state.step && state.step>=1 && state.step<SOLVED();
+  const cls="row"+((rowIndex>0&&rowIndex<state.step)?" dim":"")+(state.justRevealed===rowIndex?" anim":"")+(active?" focus":"");
+  const row=h("div",cls);
+  let gapIdx=0;
+  tokens.forEach(tok=>{
+    if(tok.t==="num"){ row.appendChild(h("div","num "+tok.cls,String(tok.v))); return; }
+    if(tok.t==="op"){ row.appendChild(h("div","op",tok.v)); return; }
+    if(tok.t==="mystery"){
+      const done=state.step>=SOLVED()&&v.fillMystery!=null;
+      row.appendChild(h("div",done?"num res":"gap mystery",done?String(v.fillMystery):"?"));
+      return;
+    }
+    const solvedRow=rowIndex<state.step;
+    const gi=gapIdx++;
+    if(solvedRow){ row.appendChild(h("div","gap ok "+tok.cls,String(tok.expect))); return; }
+    const g=state.gaps[gi]; if(!g) return;
+    const c=["gap",tok.cls];
+    if(g.val!=="") c.push("filled");
+    if(g.status==="bad") c.push("bad");
+    if(gi===state.activeGap) c.push("active");
+    const el=h("div",c.join(" "),
+      g.val!=="" ? g.val : (state.showSolution?`<span class="ghost">${tok.expect}</span>`:""));
+    el.onclick=()=>{state.activeGap=gi; SFX.tap(); render();};
+    row.appendChild(el);
+  });
+  return row;
+}
+
+function renderField(v){
+  const wrap=h("div","fieldwrap");
+  const cells=v.cells(state.step);
+  const chips=v.chips?v.chips(state.step):noChips();
+  const pulse=state.wrongTries>=2;
+  for(let r=0;r<2;r++){
+    const fr=h("div","frow");
+    const ch=chips[r];
+    fr.appendChild(h("div","chip "+(ch?ch.c:""), ch?String(ch.v):""));
+    const dots=h("div","dots");
+    for(let i=0;i<10;i++){
+      const idx=r*10+i, val=cells[idx];
+      dots.appendChild(h("div","dot "+(val==="empty"?"":val)+((pulse&&val!=="empty")?" pulse":"")));
+      if(i===4) dots.appendChild(h("div","sep"));
+    }
+    fr.appendChild(dots); wrap.appendChild(fr);
+  }
+  return wrap;
+}
+
+function renderPartWhole(p){
+  const wrap=h("div","pw");
+  wrap.appendChild(h("div","pwbar pwwhole",String(p.whole)));
+  const parts=h("div","pwparts");
+  const a=h("div","pwbar pwp1",String(p.p1)); a.style.flex=p.p1;
+  const b=h("div","pwbar pwp2"+(p.known?" known":""),p.known?String(p.p2):"?"); b.style.flex=p.p2;
+  parts.appendChild(a); parts.appendChild(b); wrap.appendChild(parts);
+  return wrap;
+}
+
+function renderPad(){
+  const pad=h("div","pad");
+  ["1","2","3","4","5","6","7","8","9","0"].forEach(k=>{
+    const b=h("button","key",k); b.onclick=()=>typeDigit(k); pad.appendChild(b);
+  });
+  const del=h("button","key del","⌫"); del.onclick=backspace;
+  const ok=h("button","key ok","✓"); ok.onclick=checkRow;
+  pad.appendChild(del); pad.appendChild(ok);
+  return pad;
+}
+
+/* ============================================================
+   8) SPIELLOGIK – adaptive Auswahl, mehrere gültige Strategien
+   ============================================================ */
+function strategyWeight(id){
+  const d=state.stats[id];
+  const tries=d.used||0;
+  const errRate = tries ? (d.missfit+d.calcErr)/tries : 0;
+  let w = 1 + 2.2*Math.min(1.5,errRate);
+  if(tries<3) w += 1.0;
+  return w;
+}
+function pickWeighted(ids){
+  const w=ids.map(strategyWeight);
+  let r=Math.random()*w.reduce((a,b)=>a+b,0);
+  for(let i=0;i<ids.length;i++){ r-=w[i]; if(r<=0) return ids[i]; }
+  return ids[ids.length-1];
+}
+function buildRound(n){
+  const ids=activeIds().filter(id=>id!=="auswendig");
+  const pool=ids.length?ids:STRAT_IDS;
+  const out=[]; let lastLabel=null;
+  while(out.length<n){
+    const target=pickWeighted(pool);
+    const t=SAMPLER[target]();
+    if(t.label===lastLabel) continue;
+    if(!STRAT_LOGIC[target].passt(t)) continue;      /* Sicherheitsnetz */
+    t.target=target;
+    lastLabel=t.label; out.push(t);
+  }
+  return out;
+}
+
+function startRound(){
+  state.round=buildRound(ROUND_LEN);
+  state.idx=0; state.results=new Array(ROUND_LEN).fill(null);
+  state.correctCount=0; state.bonus=null; state.place=null; state.raceStars=0;
+  state.repeat=[];
+  state.screen="play"; loadTask();
+}
+function loadTask(){
+  const due=state.repeat.findIndex(r=>r.at<=state.idx);
+  if(due>=0){ state.round[state.idx]=state.repeat[due].task; state.repeat.splice(due,1); }
+  state.task=state.round[state.idx];
+  state.fits=passende(state.task);
+  state.view=startView(state.task);
+  state.chosen=null; state.noAuswendig=false;
+  state.step=0; state.gaps=[]; state.activeGap=0;
+  state.wrongTries=0; state.stratTries=0; state.taskErrors=0; state.showSolution=false;
+  state.hintStrat=null; state.mood="normal"; state.justRevealed=0;
+  state.msg="Welche Strategie passt?";
+  render();
+  say("Welche Strategie passt? "+spokenTask(state.task));
+}
+function prepGaps(){
+  state.gaps=state.view.rows[state.step].filter(t=>t.t==="gap").map(t=>({val:"",expect:t.expect,status:""}));
+  state.activeGap=0; state.wrongTries=0; state.showSolution=false;
+}
+function hintCandidate(){
+  const opts=state.fits.filter(id=>state.enabled[id] && id!=="auswendig" && !(state.noAuswendig&&id==="auswendig"));
+  if(state.task.target && opts.indexOf(state.task.target)>=0) return state.task.target;
+  if(opts.length) return opts[0];
+  return state.noAuswendig ? null : "auswendig";
+}
+function pickStrategy(id,el){
+  SFX.tap();
+  const fits = state.fits.indexOf(id)>=0 && !(id==="auswendig" && state.noAuswendig);
+  if(fits){
+    state.chosen=id;
+    state.view=buildView(state.task,id);
+    state.stats[id].used++;
+    SFX.step();
+    state.step=1; state.justRevealed=1; prepGaps();
+    state.mood="happy";
+    state.msg=stepHint();
+    render(); say(state.msg);
+    return;
+  }
+  state.stratTries++; state.taskErrors++;
+  state.stats[id].missfit++;
+  SFX.bad();
+  el.classList.add("wrong");
+  setTimeout(()=>el.classList.remove("wrong"),450);
+  state.mood="sad"; state.msg="Das passt hier nicht 🙂";
+  if(state.stratTries>=2) state.hintStrat=hintCandidate();
+  say("Das passt hier nicht");
+  setTimeout(render,460);
+}
+function stepHint(){
+  if(state.step>=SOLVED()-1) return "Jetzt das Ergebnis.";
+  return ({
+    zerlegen:"Zerlege die Zahl!",
+    zehner:"Rechne bis zum Zehner!",
+    fastzehn:"Rechne erst mit zehn!",
+    verdoppeln:"Verdopple zuerst!",
+    umdrehen:"Dreh die Aufgabe um!",
+    auswendig:"Das weißt du!"
+  })[state.chosen]||"Los geht's!";
+}
+function typeDigit(d){
+  SFX.tap();
+  const g=state.gaps[state.activeGap]; if(!g) return;
+  if(g.val.length>=2) g.val="";
+  g.val+=d; g.status="";
+  if(g.val.length>=2 && state.activeGap<state.gaps.length-1) state.activeGap++;
+  render();
+}
+function backspace(){
+  SFX.tap();
+  const g=state.gaps[state.activeGap]; if(!g) return;
+  if(g.val==="" && state.activeGap>0) state.activeGap--;
+  else g.val=g.val.slice(0,-1);
+  render();
+}
+function backToStrategy(){
+  /* "Weiß ich" hat nicht geklappt – jetzt mit einer Strategie rechnen */
+  state.noAuswendig=true; state.chosen=null;
+  state.view=startView(state.task);
+  state.step=0; state.gaps=[]; state.wrongTries=0; state.showSolution=false;
+  state.hintStrat=hintCandidate();
+  state.mood="normal"; state.msg="Nimm eine Strategie zu Hilfe 🙂";
+  render(); say(state.msg);
+}
+function checkRow(){
+  if(state.step<1 || state.step>=SOLVED()) return;
+  if(state.gaps.some(g=>g.val==="")){
+    state.msg="Fülle alle Felder 🙂";
+    state.activeGap=state.gaps.findIndex(g=>g.val==="");
+    SFX.bad(); return render();
+  }
+  if(state.gaps.every(g=>parseInt(g.val,10)===g.expect)){
+    if(state.step>=SOLVED()-1) return finishTask();
+    SFX.step();
+    state.step++; state.justRevealed=state.step; prepGaps();
+    state.mood="happy"; state.msg="Super! "+stepHint();
+    render(); say(state.msg);
+    return;
+  }
+  state.wrongTries++; state.taskErrors++;
+  state.stats[state.chosen].calcErr++;
+  SFX.bad();
+  state.gaps.forEach(g=>{ if(parseInt(g.val,10)!==g.expect) g.status="bad"; });
+  state.mood="sad";
+  /* Bei "Weiß ich" nach dem zweiten Fehlversuch zu einer Strategie führen */
+  const otherFits=state.fits.filter(id=>id!=="auswendig"&&state.enabled[id]);
+  if(state.chosen==="auswendig" && state.wrongTries>=2 && otherFits.length){
+    render(); say("Nimm eine Strategie zu Hilfe");
+    return setTimeout(backToStrategy,750);
+  }
+  if(state.wrongTries>=3){ state.showSolution=true; state.msg="Schreib es ab 🙂"; }
+  else if(state.wrongTries===2) state.msg="Schau ins Zahlenfeld 👀";
+  else state.msg="Fast! Nochmal 🙂";
+  say(state.msg);
+  render();
+  setTimeout(()=>{
+    state.gaps.forEach(g=>{ if(g.status==="bad"){g.val=""; g.status="";} });
+    state.activeGap=Math.max(0,state.gaps.findIndex(g=>g.val===""));
+    render();
+  },750);
+}
+function noteError(t){
+  const e=state.errLog.find(x=>x.label===t.label);
+  if(e) e.n++; else state.errLog.push({label:t.label,n:1});
+  state.errLog.sort((a,b)=>b.n-a.n);
+  if(state.errLog.length>24) state.errLog.length=24;
+}
+function finishTask(){
+  const t=state.task;
+  const clean=state.taskErrors===0;
+  const stars=clean?3:(state.taskErrors===1?2:1);
+  state.stats[state.chosen].stars+=stars;
+  state.totalStars+=stars;
+  state.results[state.idx]= clean ? "ok" : "err";
+  if(clean) state.correctCount++;
+  else { noteError(t); state.repeat.push({task:t, at:state.idx+3}); }
+  persist();
+  state.step=SOLVED(); state.mood="happy";
+  state.msg = clean ? "Perfekt! Dein Auto wird schneller 🏎️" : "Geschafft! ⭐";
+  SFX.good(); confetti(); render(); say(clean?"Perfekt!":"Geschafft!");
+  setTimeout(()=>{
+    state.idx++;
+    if(state.idx>=ROUND_LEN){
+      state.level++;
+      const d=new Date();
+      state.sessions.push({d:`${d.getDate()}.${d.getMonth()+1}.`, c:state.correctCount});
+      if(state.sessions.length>12) state.sessions.shift();
+      persist();
+      state.screen = state.correctCount===ROUND_LEN ? "bonus" : "race";
+      render();
+    } else loadTask();
+  },1700);
+}
+
+/* ============================================================
+   9) BONUS-AUSWAHL (nur bei 10 von 10)
+   ============================================================ */
+const BONUSES=[
+  {id:"turbo",  em:"🚀", name:"Doppel-Turbo",   desc:"Doppelt so viel Turbo im Tank"},
+  {id:"banane", em:"🍌", name:"3 Bananen",      desc:"Zum Werfen nach vorne"},
+  {id:"oel",    em:"🛢️", name:"3 Ölflecken",    desc:"Zum Legen nach hinten"},
+  {id:"stern",  em:"⭐", name:"Sternen-Magnet", desc:"Zieht Sterne von allein an"}
+];
+function renderBonus(){
+  confetti(); SFX.win(); say("Alles richtig! Wähle deine Ausrüstung.");
+  const s=h("div","start");
+  s.innerHTML=`
+    ${BUDDY("happy").replace('class="buddy"','class="buddy" style="width:82px;height:82px"')}
+    <h1>Alles richtig!</h1>
+    <p>Wähle deine Ausrüstung fürs Rennen:</p>`;
+  const list=h("div","bonuslist");
+  BONUSES.forEach(b=>{
+    const el=h("button","bonus",`<div class="em">${b.em}</div><b>${b.name}</b><small>${b.desc}</small>`);
+    el.onclick=()=>{SFX.tap(); state.bonus=b.id; state.screen="race"; render();};
+    list.appendChild(el);
+  });
+  s.appendChild(list);
+  app.appendChild(s);
+}
+
+/* ============================================================
+   10) DAS RENNEN – 30 Sekunden, scrollende Strecke, steuerbar
+   ↑ ↓ Spur · → Banane · ← Ölfleck · Leertaste Turbo
+   ============================================================ */
+const OPP=[{name:"Kroko",color:"#25c07a"},{name:"Hasi",color:"#ff5d8f"},{name:"Robo",color:"#8b5cf6"}];
+const RACE={ D:100, LANES:4, VIEW:13 };
+let raceRAF=null, raceCleanup=null;
+
+function renderRace(){
+  const wrap=h("div","racewrap");
+  wrap.appendChild(h("div","racetitle","🏁 Das Rennen!"));
+
+  const mini=h("div","minimap");
+  mini.appendChild(h("div","miniflag","🏁"));
+  wrap.appendChild(mini);
+
+  const area=h("div","gamearea");
+  const road=h("div","road"); area.appendChild(road);
+  const seps=[];
+  for(let i=1;i<RACE.LANES;i++){
+    const l=h("div","lanesep"); l.style.top=(i/RACE.LANES*100)+"%";
+    area.appendChild(l); seps.push(l);
+  }
+  const goal=h("div","goalline"); area.appendChild(goal);
+  wrap.appendChild(area);
+
+  const ctr=h("div","controls");
+  const leftPad=h("div","ctrlgroup");
+  const bUp=h("button","cbtn","▲"), bDown=h("button","cbtn","▼");
+  leftPad.appendChild(bUp); leftPad.appendChild(bDown);
+  const rightPad=h("div","ctrlgroup");
+  const bOil=h("button","cbtn item","🛢️<b>1</b>");
+  const bBan=h("button","cbtn item","🍌<b>1</b>");
+  const bTur=h("button","cbtn turbo","🚀<b>0</b>");
+  rightPad.appendChild(bOil); rightPad.appendChild(bBan); rightPad.appendChild(bTur);
+  ctr.appendChild(leftPad); ctr.appendChild(h("div","spacer")); ctr.appendChild(rightPad);
+  wrap.appendChild(ctr);
+  wrap.appendChild(h("div","keyhint","⌨ ↑ ↓ ← → &nbsp;·&nbsp; Leertaste = 🚀"));
+  app.appendChild(wrap);
+
+  const W=()=>area.clientWidth;
+  const PPU=()=>W()/RACE.VIEW;
+  const PX=0.22;
+  const laneTop=l=>((l+0.5)/RACE.LANES*100)+"%";
+
+  const mk=(color,level,me)=>{
+    const el=h("div","racer",kartSVG(level,{color}));
+    area.appendChild(el);
+    const dot=h("div","minidot"); dot.style.background=color;
+    if(me) dot.classList.add("me");
+    mini.appendChild(dot);
+    return {el,dot,color,d:0,lane:0,slowUntil:0,boostUntil:0,done:null,me:!!me};
+  };
+  const me=mk("#2f7ff0",state.correctCount,true);
+  const foes=OPP.map((o,i)=>{ const r=mk(o.color,rnd(3,8),false); r.lane=i+1; return r; });
+  const all=[me].concat(foes);
+  all.forEach(r=>r.el.style.top=laneTop(r.lane));
+
+  me.speed = 2.45+0.085*state.correctCount;
+  foes[0].speed = 3.05+Math.random()*0.10;
+  foes[1].speed = 3.20+Math.random()*0.10;
+  foes[2].speed = 3.35+Math.random()*0.10;
+
+  const inv={
+    turbo: state.correctCount*(state.bonus==="turbo"?2:1),
+    banane: state.bonus==="banane"?3:1,
+    oel: state.bonus==="oel"?3:1
+  };
+  const magnet = state.bonus==="stern";
+  let picked=0;
+
+  const objs=[];
+  for(let d=9; d<RACE.D-6; d+=3.4){
+    const kinds=["star","star","puddle","box"];
+    const kind=kinds[rnd(0,kinds.length-1)];
+    const lane=rnd(0,RACE.LANES-1);
+    const el=h("div","obj "+kind, kind==="star"?"⭐":kind==="box"?"🎁":"");
+    el.style.top=laneTop(lane); area.appendChild(el);
+    objs.push({el,kind,d:d+Math.random()*1.6,lane,gone:false});
+  }
+
+  const setInv=()=>{
+    bOil.innerHTML=`🛢️<b>${inv.oel}</b>`;
+    bBan.innerHTML=`🍌<b>${inv.banane}</b>`;
+    bTur.innerHTML=`🚀<b>${inv.turbo}</b>`;
+    bOil.classList.toggle("empty",inv.oel<=0);
+    bBan.classList.toggle("empty",inv.banane<=0);
+    bTur.classList.toggle("empty",inv.turbo<=0);
+  };
+  setInv();
+
+  let t=0, started=false, last=null;
+  const flash=txt=>{ const m=h("div","boostmsg",txt); area.appendChild(m); setTimeout(()=>m.remove(),1200); };
+
+  function moveLane(dir){
+    if(!started||me.done!==null) return;
+    const n=Math.max(0,Math.min(RACE.LANES-1,me.lane+dir));
+    if(n===me.lane) return;
+    me.lane=n; me.el.style.top=laneTop(n); SFX.tap();
+  }
+  function throwItem(kind){
+    if(!started||me.done!==null) return;
+    if(kind==="banane"&&inv.banane<=0) return;
+    if(kind==="oel"&&inv.oel<=0) return;
+    if(kind==="banane") inv.banane--; else inv.oel--;
+    setInv();
+    const ahead = kind==="banane";
+    const cand = foes.filter(f=>f.done===null && (ahead ? f.d>me.d : f.d<me.d))
+                     .sort((a,b)=>ahead ? a.d-b.d : b.d-a.d)[0];
+    const p=h("div","proj",kind==="banane"?"🍌":"🛢️");
+    p.style.top=laneTop(me.lane); p.style.left=(PX*100)+"%";
+    area.appendChild(p);
+    requestAnimationFrame(()=>{ p.style.left=(ahead?PX*100+42:PX*100-30)+"%"; });
+    setTimeout(()=>{
+      p.remove();
+      if(cand){
+        cand.slowUntil=t+1.7; cand.el.classList.add("spin");
+        setTimeout(()=>cand.el.classList.remove("spin"),900);
+        flash(kind==="banane"?"🍌 Getroffen!":"🛢️ Ausgebremst!"); SFX.good();
+      }
+    },520);
+  }
+  function useTurbo(){
+    if(!started||me.done!==null||inv.turbo<=0||t<me.boostUntil) return;
+    inv.turbo--; setInv();
+    me.boostUntil=t+1.6; me.el.classList.add("boost");
+    flash("🚀 TURBO!"); SFX.step();
+  }
+
+  bUp.onclick=()=>moveLane(-1); bDown.onclick=()=>moveLane(1);
+  bBan.onclick=()=>throwItem("banane"); bOil.onclick=()=>throwItem("oel");
+  bTur.onclick=useTurbo;
+
+  const onKey=e=>{
+    const k=e.key;
+    if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].indexOf(k)<0) return;
+    e.preventDefault();
+    if(k==="ArrowUp")    moveLane(-1);
+    if(k==="ArrowDown")  moveLane(1);
+    if(k==="ArrowRight") throwItem("banane");
+    if(k==="ArrowLeft")  throwItem("oel");
+    if(k===" ")          useTurbo();
+  };
+  window.addEventListener("keydown",onKey);
+  raceCleanup=()=>window.removeEventListener("keydown",onKey);
+
+  const cd=h("div","countdown","3"); area.appendChild(cd);
+  let n=3;
+  const tick=setInterval(()=>{
+    n--; SFX.engine();
+    if(n>0) cd.textContent=String(n);
+    else{
+      cd.textContent="LOS!"; clearInterval(tick);
+      setTimeout(()=>{ if(cd.parentNode) cd.remove(); started=true; raceRAF=requestAnimationFrame(loop); },600);
+    }
+  },800);
+
+  function loop(now){
+    if(last===null) last=now;
+    const dt=Math.min(0.05,(now-last)/1000); last=now; t+=dt;
+    const ppu=PPU();
+
+    all.forEach(r=>{
+      if(r.done!==null) return;
+      let sp=r.speed;
+      if(t<r.slowUntil)  sp*=0.42;
+      if(t<r.boostUntil) sp*=1.85; else if(r.me) r.el.classList.remove("boost");
+      if(!r.me){
+        if(Math.random()<0.004){ r.lane=rnd(0,RACE.LANES-1); r.el.style.top=laneTop(r.lane); }
+        sp*=0.97+Math.random()*0.06;
+      }
+      r.d+=sp*dt;
+      if(r.d>=RACE.D){ r.d=RACE.D; r.done=t; }
+    });
+
+    objs.forEach(o=>{
+      if(o.gone) return;
+      const dd=o.d-me.d;
+      const reach = magnet && o.kind!=="puddle" ? 1.4 : 0.55;
+      const laneOk = (magnet && o.kind!=="puddle") ? Math.abs(o.lane-me.lane)<=1 : o.lane===me.lane;
+      if(Math.abs(dd)<reach && laneOk){
+        o.gone=true; o.el.remove();
+        if(o.kind==="star"){ picked++; me.boostUntil=Math.max(me.boostUntil,t+0.35); SFX.tap(); }
+        else if(o.kind==="box"){ if(Math.random()<0.5) inv.banane++; else inv.oel++; setInv(); SFX.step(); }
+        else { me.slowUntil=t+1.0; me.el.classList.add("spin"); setTimeout(()=>me.el.classList.remove("spin"),800); SFX.bad(); }
+      }
+    });
+
+    const off=-me.d*ppu;
+    road.style.backgroundPosition=off+"px 0";
+    seps.forEach(l=>l.style.backgroundPosition=off+"px 0");
+    all.forEach(r=>{
+      const x = PX*W() + (r.d-me.d)*ppu;
+      r.el.style.left=x+"px";
+      r.el.style.opacity = (x<-90||x>W()+90) ? 0 : 1;
+      r.dot.style.left=(r.d/RACE.D*100)+"%";
+    });
+    objs.forEach(o=>{ if(!o.gone) o.el.style.left=(PX*W()+(o.d-me.d)*ppu)+"px"; });
+    const gx=PX*W()+(RACE.D-me.d)*ppu;
+    goal.style.left=gx+"px";
+    goal.style.opacity = gx<W()+40 ? 1 : 0;
+
+    if(me.done!==null || t>75){
+      state.place = 1 + foes.filter(f=>f.done!==null).length;
+      state.raceStars = picked;
+      state.totalStars += picked;
+      if(!state.bestPlace || state.place<state.bestPlace) state.bestPlace=state.place;
+      persist();
+      raceRAF=null;
+      setTimeout(()=>{ state.screen="result"; render(); },900);
+      return;
+    }
+    raceRAF=requestAnimationFrame(loop);
+  }
+}
+
+function renderResult(){
+  const p=state.place||4;
+  if(p<=2){ confetti(); SFX.win(); }
+  const medal=["🥇","🥈","🥉","🏁"][p-1];
+  const txt=["Erster Platz!","Zweiter Platz!","Dritter Platz!","Angekommen!"][p-1];
+  say(txt);
+  const s=h("div","start");
+  s.innerHTML=`
+    <div style="font-size:64px">${medal}</div>
+    <h1>${txt}</h1>
+    <div style="width:200px">${kartSVG(state.correctCount)}</div>
+    <p>${state.correctCount} von ${ROUND_LEN} Aufgaben richtig${state.raceStars?`<br>⭐ ${state.raceStars} Sterne eingesammelt`:""}</p>`;
+  const b=h("button","big-btn","Nochmal spielen"); b.onclick=()=>{SFX.tap(); startRound();};
+  const b2=h("button","big-btn ghostbtn","Pause"); b2.onclick=()=>{state.screen="start"; render();};
+  s.appendChild(b); s.appendChild(b2);
+  app.appendChild(s);
+}
+
+/* ============================================================
+   11) ELTERNBEREICH
+   ============================================================ */
+function openParents(){
+  const ov=h("div","overlay");
+  const p=h("div","panel");
+
+  let rows="";
+  STRAT_IDS.forEach(id=>{
+    const st=STRATEGIES[id], d=state.stats[id];
+    const avg=d.used?(d.stars/d.used):0;
+    const status=!d.used?{c:"mid",t:"noch nicht benutzt"}
+      :avg>=2.6?{c:"good",t:"sitzt"}
+      :avg>=1.8?{c:"mid",t:"übt noch"}
+      :{c:"low",t:"braucht Hilfe"};
+    rows+=`<div class="prow">
+      <div class="picon">${st.icon.replace("<svg",'<svg class="mini-icon"')}</div>
+      <div class="pmain">
+        <div class="pname">${st.label} <span class="pill ${status.c}">${status.t}</span></div>
+        <div class="pstats">${d.used}× benutzt · ${d.missfit}× unpassend gewählt · ${d.calcErr}× verrechnet</div>
+      </div></div>`;
+  });
+  const errs = state.errLog.length
+    ? state.errLog.slice(0,12).map(e=>`<span class="errtag">${e.label} <small>${e.n}×</small></span>`).join("")
+    : `<span style="color:#7186a8;font-weight:700">Noch keine Fehler aufgezeichnet.</span>`;
+  const sess = state.sessions.length
+    ? state.sessions.slice().reverse().map(s=>`<span class="sesspill">${s.d} · ${s.c}/${ROUND_LEN}</span>`).join("")
+    : `<span style="color:#7186a8;font-weight:700">Noch keine Runde beendet.</span>`;
+
+  p.innerHTML=`<h2>Fortschritt</h2>
+    <p style="color:#7186a8;font-weight:700;margin-top:0">Level ${state.level} · ⭐ ${state.totalStars} gesammelt${state.bestPlace?` · beste Platzierung: ${state.bestPlace}.`:""}</p>
+    <div class="plist">${rows}</div>
+    <h3>Stolperaufgaben</h3><div class="errlist">${errs}</div>
+    <h3>Letzte Runden</h3><div class="sesslist">${sess}</div>
+    <h3>Welche Strategien üben?</h3>`;
+
+  const tg=h("div");
+  STRAT_IDS.forEach(id=>{
+    const b=h("button","toggle"+(state.enabled[id]?" on":""),
+      `${state.enabled[id]?"✓":"○"} ${STRATEGIES[id].label}`);
+    b.onclick=()=>{
+      state.enabled[id]=!state.enabled[id];
+      if(!activeIds().length) state.enabled[id]=true;
+      persist();
+      b.className="toggle"+(state.enabled[id]?" on":"");
+      b.innerHTML=`${state.enabled[id]?"✓":"○"} ${STRATEGIES[id].label}`;
+    };
+    tg.appendChild(b);
+  });
+  p.appendChild(tg);
+  p.appendChild(h("p","",`<span style="font-size:13px;color:#7186a8;font-weight:700">
+    Zu vielen Aufgaben passen mehrere Strategien – jede davon zählt als richtig.
+    „Weiß ich!" ist immer erlaubt; klappt das Ergebnis zweimal nicht, führt das Spiel zu einer Strategie zurück.</span>`));
+
+  const btns=h("div"); btns.style.cssText="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap";
+  const close=h("button","big-btn","Schließen"); close.onclick=()=>{ov.remove(); if(state.screen==="start") render();};
+  const snd=h("button","big-btn ghostbtn",state.sound?"🔊 Ton an":"🔇 Ton aus");
+  snd.onclick=()=>{state.sound=!state.sound; persist(); snd.textContent=state.sound?"🔊 Ton an":"🔇 Ton aus";};
+  const spk=h("button","big-btn ghostbtn",state.speech?"🗣️ Vorlesen an":"🗣️ Vorlesen aus");
+  spk.onclick=()=>{state.speech=!state.speech; persist(); spk.textContent=state.speech?"🗣️ Vorlesen an":"🗣️ Vorlesen aus";};
+  const reset=h("button","big-btn ghostbtn","Zurücksetzen");
+  reset.onclick=()=>{
+    state.stats=DEFAULT_STATS(); state.totalStars=0; state.level=1; state.bestPlace=null;
+    state.errLog=[]; state.sessions=[]; persist(); ov.remove(); render();
+  };
+  btns.appendChild(close); btns.appendChild(snd); btns.appendChild(spk); btns.appendChild(reset);
+  p.appendChild(btns); ov.appendChild(p);
+  ov.onclick=e=>{ if(e.target===ov) ov.remove(); };
+  app.appendChild(ov);
+}
+
+window.__game=state;
+render();
+</script>
+</body>
+</html>
