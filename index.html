@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Elians Rechenspiel</title>
+<title>Rechenspiel bis 20</title>
 <style>
 /* ============================================================
-   ELIANS RECHENSPIEL – Zahlenraum bis 20
+   RECHENSPIEL – Zahlenraum bis 20
    Single-File, keine externen Abhängigkeiten.
    ============================================================ */
 :root{
@@ -321,7 +321,7 @@ const STRATEGIES = {
   umdrehen:  {id:"umdrehen",  label:"Umdrehen",   color:"#00b8a9", icon:ICON.umdrehen,   spoken:"Umdrehen"}
 };
 const STRAT_IDS = Object.keys(STRATEGIES);
-const VERSION = "v6";   /* bei jeder Auslieferung hochzählen – im Elternbereich sichtbar */
+const VERSION = "v8";   /* bei jeder Auslieferung hochzählen – im Elternbereich sichtbar */
 
 /* ============================================================
    2) AUFGABEN UND STRATEGIEN – getrennt voneinander
@@ -416,8 +416,10 @@ const STRAT_LOGIC = {
         },
         chips(step){
           if(step<2) return noChips();
-          if(step<3) return [{v:10,c:"ten"},{v:e,c:"one"}];
-          return [{v:10,c:"ten"},{v:plus?e+small:e-small,c:"add"}];
+          /* In Schritt 2 kommen in Reihe 2 weitere Punkte dazu – dann darf dort
+             keine Zahl mehr stehen, sonst passt die Beschriftung nicht zum Bild. */
+          if(step<3) return [{c:"ten"},null];
+          return [{c:"ten"},{c:"add"}];
         }
       };
     }
@@ -441,7 +443,7 @@ const STRAT_LOGIC = {
             if(step>=2){ paint(c,t.a,toTen,"one"); paint(c,10,rest,"add"); }
             return c;
           },
-          chips(step){ return step<2 ? noChips() : [{v:10,c:"ten"},{v:rest,c:"add"}]; }
+          chips(step){ return step<2 ? noChips() : [{c:"ten"},{c:"add"}]; }
         };
       }
       const first=t.a-10, rest=t.b-first;
@@ -453,7 +455,7 @@ const STRAT_LOGIC = {
           if(step>=2){ paint(c,10,first,"gone"); for(let i=0;i<rest;i++) c[9-i]="gone"; }
           return c;
         },
-        chips(step){ return step>=3 ? [{v:t.res,c:"add"},null] : noChips(); }
+        chips(step){ return step>=3 ? [{c:"add"},null] : noChips(); }
       };
     }
   },
@@ -517,13 +519,15 @@ const STRAT_LOGIC = {
             const c=cellArray();
             if(step<1) return c;
             paint(c,0,half,"ten");
-            paint(c,10,half, t.type==="minus" ? "gone" : (t.type==="ergaenzen" ? "ghost" : "one"));
+            paint(c,10,half, t.type==="minus" ? "gone"
+                           : t.type==="ergaenzen" ? (step>=2 ? "res" : "ghost")
+                           : "one");
             return c;
           },
           chips(step){
-            if(t.type==="plus") return step<1 ? noChips() : [{v:half,c:"ten"},{v:half,c:"one"}];
+            if(t.type==="plus") return step<1 ? noChips() : [{c:"ten"},{c:"one"}];
             if(step<2) return noChips();
-            return t.type==="minus" ? [{v:t.res,c:"add"},null] : [null,{v:t.res,c:"add"}];
+            return t.type==="minus" ? [{c:"add"},null] : [null,{c:"add"}];
           }
         };
       }
@@ -538,7 +542,7 @@ const STRAT_LOGIC = {
           if(step>=2) c[10+m]="add";
           return c;
         },
-        chips(step){ return step<2 ? noChips() : [{v:m,c:"ten"},{v:m,c:"one"}]; }
+        chips(step){ return step<2 ? noChips() : [{c:"ten"},null]; }
       };
     }
   },
@@ -583,12 +587,23 @@ function passende(t){ return STRAT_IDS.filter(id=>STRAT_LOGIC[id].passt(t)); }
 /* Ansicht für Schritt 0: nur die Aufgabe, keine Hilfsmittel */
 const startView = t => ({rows:[baseRow(t)], cells:()=>cellArray(), chips:noChips});
 /* Ansicht nach der Strategiewahl */
+const SICHTBAR=["ten","one","add","res"];
 function buildView(t,id){
   const b=STRAT_LOGIC[id].bau(t);
   /* Schritt 0 ist immer hilfsmittelfrei – hier strukturell abgesichert */
-  return {rows:[baseRow(t)].concat(b.extra),
-          cells:step=>step<1?cellArray():b.cells(step),
-          chips:step=>step<1?noChips():b.chips(step),
+  const cells = step => step<1 ? cellArray() : b.cells(step);
+  /* Ein Chip beschriftet immer genau das, was in seiner Reihe zu sehen ist.
+     Die Strategie bestimmt nur, OB und in welcher Farbe – die Zahl wird gezählt. */
+  const chips = step => {
+    if(step<1) return noChips();
+    const c=cells(step);
+    return b.chips(step).map((ch,r)=>{
+      if(!ch) return null;
+      const n=c.slice(r*10,r*10+10).filter(x=>SICHTBAR.indexOf(x)>=0).length;
+      return {v:n, c:ch.c||""};
+    });
+  };
+  return {rows:[baseRow(t)].concat(b.extra), cells, chips,
           partwhole:b.partwhole, fillMystery:b.fillMystery};
 }
 
@@ -681,9 +696,19 @@ const DEFAULT_STATS=()=>{
   const s={}; STRAT_IDS.forEach(k=>s[k]={used:0,stars:0,missfit:0,calcErr:0}); return s;
 };
 const DEFAULT_ENABLED=()=>{ const e={}; STRAT_IDS.forEach(k=>e[k]=true); return e; };
+const SAVE_KEY="rechenspiel-20", OLD_KEY="elian-rechenspiel";
 const store={
-  read(){ try{ return JSON.parse(localStorage.getItem("elian-rechenspiel")||"null"); }catch(e){ return null; } },
-  write(v){ try{ localStorage.setItem("elian-rechenspiel",JSON.stringify(v)); }catch(e){} }
+  read(){
+    try{
+      const cur=localStorage.getItem(SAVE_KEY);
+      if(cur) return JSON.parse(cur);
+      /* Spielstand aus der alten Version einmalig übernehmen */
+      const old=localStorage.getItem(OLD_KEY);
+      if(old){ localStorage.setItem(SAVE_KEY,old); localStorage.removeItem(OLD_KEY); return JSON.parse(old); }
+      return null;
+    }catch(e){ return null; }
+  },
+  write(v){ try{ localStorage.setItem(SAVE_KEY,JSON.stringify(v)); }catch(e){} }
 };
 const saved=store.read()||{};
 const mergeStats=old=>{
