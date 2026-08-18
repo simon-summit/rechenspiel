@@ -54,8 +54,10 @@ button{font-family:inherit; cursor:pointer; border:none; background:none; color:
 .icon-btn:active{transform:translateY(2px); box-shadow:0 1px 0 rgba(36,51,82,.12)}
 
 /* ---------- Fortschritt = Rennstrecke ---------- */
-.trackbar{position:relative; margin:2px 14px 0; height:48px}
-.segments{position:absolute; left:0; right:0; bottom:0; display:flex; gap:3px; height:20px}
+.trackbar{display:flex; align-items:flex-end; gap:10px; margin:4px 14px 0; height:58px}
+.pflanze{width:40px; height:58px; flex:none}
+.pflanze svg{width:100%; height:100%; display:block}
+.segments{flex:1; display:flex; gap:3px; height:20px; margin-bottom:2px}
 .seg{flex:1; background:#dde5f2; border-radius:6px; transition:background .35s;
   display:grid; place-items:center; font-size:12px; font-weight:900; color:#fff; line-height:1}
 .seg.ok{background:var(--green)} .seg.err{background:var(--red)}
@@ -348,7 +350,7 @@ const STRATEGIES = {
   umdrehen:  {id:"umdrehen",  label:"Umdrehen",   color:"#00b8a9", icon:ICON.umdrehen,   spoken:"Umdrehen"}
 };
 const STRAT_IDS = Object.keys(STRATEGIES);
-const VERSION = "v9";   /* bei jeder Auslieferung hochzählen – im Elternbereich sichtbar */
+const VERSION = "v10";   /* bei jeder Auslieferung hochzählen – im Elternbereich sichtbar */
 
 /* ============================================================
    2) AUFGABEN UND STRATEGIEN – getrennt voneinander
@@ -692,6 +694,31 @@ const KART_TIERS=[
   {body:"#ffcc33", wheel:14, spoiler:true,  flame:true,  star:true}
 ];
 const tierOf=level=>Math.min(5,Math.max(0,Math.floor(level/2)));
+
+/* Wächst mit jeder fehlerfrei gelösten Aufgabe – neutral zu allen Spielen */
+function pflanzeSVG(n){
+  n=Math.max(0,Math.min(10,n));
+  const stiel=8+n*7.2;                       /* Höhe des Stiels */
+  const y=88-stiel;
+  let teile="";
+  for(let i=0;i<n;i++){
+    const links=i%2===0;
+    const by=84-(i+0.6)*7.2;
+    if(by<y+4) break;
+    teile+=`<ellipse cx="${links?18:30}" cy="${by}" rx="9" ry="5" fill="${i<5?"#25c07a":"#1fa968"}"
+      transform="rotate(${links?-22:22} ${links?18:30} ${by})"/>`;
+  }
+  const bluete = n>=8 ? `
+    <circle cx="24" cy="${y-1}" r="7.5" fill="#ff5d8f"/>
+    <circle cx="24" cy="${y-1}" r="3.2" fill="#ffd45e"/>` : (n>=5 ? `<circle cx="24" cy="${y}" r="4.5" fill="#8b5cf6"/>` : "");
+  const frucht = n>=10 ? `<circle cx="34" cy="${y+16}" r="4.5" fill="#ff8a2b"/>` : "";
+  return `<svg viewBox="0 0 48 100" aria-hidden="true">
+    <path d="M14 86 h20 l-3 12 h-14 z" fill="#c2620d"/>
+    <rect x="12" y="80" width="24" height="8" rx="3" fill="#ff8a2b"/>
+    ${n>0?`<path d="M24 86 V${y}" stroke="#1fa968" stroke-width="4" stroke-linecap="round"/>`:""}
+    ${teile}${bluete}${frucht}
+  </svg>`;
+}
 function kartSVG(level,opt){
   opt=opt||{};
   const t=KART_TIERS[tierOf(level)];
@@ -867,7 +894,6 @@ function render(){
   if(state.screen==="spielwahl") return renderSpielwahl();
   if(state.screen==="race")      return renderRace();
   if(state.screen==="angeln")    return renderAngeln();
-  if(state.screen==="rakete")    return renderRakete();
   if(state.screen==="result")    return renderResult();
 }
 
@@ -876,7 +902,8 @@ function renderStart(){
   s.innerHTML=`
     ${BUDDY("happy").replace('class="buddy"','class="buddy" style="width:92px;height:92px"')}
     <h1>Rechen&shy;spiel</h1>
-    <p>Zahlen bis 20 &nbsp;·&nbsp; Level ${state.level}</p>`;
+    <p>Zahlen bis 20 &nbsp;·&nbsp; Level ${state.level}</p>
+    <div style="width:64px;height:106px">${pflanzeSVG(10)}</div>`;
   const row=h("div","stratrow");
   activeIds().forEach(id=>{
     const st=STRATEGIES[id];
@@ -905,6 +932,7 @@ function renderHead(){
   app.appendChild(top);
 
   const tb=h("div","trackbar");
+  tb.appendChild(h("div","pflanze",pflanzeSVG(state.correctCount)));
   const segs=h("div","segments");
   for(let i=0;i<ROUND_LEN;i++){
     const r=state.results[i];
@@ -912,10 +940,6 @@ function renderHead(){
     segs.appendChild(h("div",cls, r==="ok" ? "✓" : r==="err" ? "✗" : ""));
   }
   tb.appendChild(segs);
-  const kart=h("div","kartmini",kartSVG(state.correctCount));
-  kart.style.left=((state.idx/(ROUND_LEN-1))*86+7).toFixed(1)+"%";
-  kart.style.transform="translateX(-50%)";
-  tb.appendChild(kart);
   app.appendChild(tb);
 
   const hb=h("div","hintbar");
@@ -1284,7 +1308,7 @@ function renderBonus(){
    ↑ ↓ Spur · → Banane · ← Ölfleck · Leertaste Turbo
    ============================================================ */
 const OPP=[{name:"Kroko",color:"#25c07a"},{name:"Hasi",color:"#ff5d8f"},{name:"Robo",color:"#8b5cf6"}];
-const RACE={ D:100, LANES:4, VIEW:13 };
+const RACE={ D:300, LANES:4, VIEW:13 };   /* längere Strecke ≈ 90 Sekunden */
 let raceRAF=null, raceCleanup=null;
 
 function renderRace(){
@@ -1345,10 +1369,11 @@ function renderRace(){
   const all=[me].concat(foes);
   all.forEach(r=>r.el.style.top=laneTop(r.lane));
 
-  me.speed = 2.45+0.085*state.correctCount;
-  foes[0].speed = 3.05+Math.random()*0.10;
-  foes[1].speed = 3.20+Math.random()*0.10;
-  foes[2].speed = 3.35+Math.random()*0.10;
+  /* Ohne Turbos reicht auch eine perfekte Runde nicht – die Turbos entscheiden */
+  me.speed = 2.92+0.050*state.correctCount;      /* 2.92 … 3.42 */
+  foes[0].speed = 3.26+Math.random()*0.18;
+  foes[1].speed = 3.38+Math.random()*0.18;
+  foes[2].speed = 3.50+Math.random()*0.18;
 
   const inv={
     turbo: state.correctCount*(state.bonus==="turbo"?2:1),
@@ -1359,7 +1384,7 @@ function renderRace(){
   let picked=0;
 
   const objs=[];
-  for(let d=9; d<RACE.D-6; d+=3.4){
+  for(let d=9; d<RACE.D-6; d+=4.2){
     const kinds=["star","star","puddle","box"];
     const kind=kinds[rnd(0,kinds.length-1)];
     const lane=rnd(0,RACE.LANES-1);
@@ -1405,7 +1430,7 @@ function renderRace(){
       p.remove();
       if(vorbei) return;
       if(cand){
-        cand.slowUntil=t+1.7; cand.el.classList.add("spin");
+        cand.slowUntil=t+1.5; cand.el.classList.add("spin");
         setTimeout(()=>cand.el.classList.remove("spin"),900);
         flash(kind==="banane"?"🍌 Getroffen!":"🛢️ Ausgebremst!"); SFX.good();
       }
@@ -1414,7 +1439,7 @@ function renderRace(){
   function useTurbo(){
     if(!started||me.done!==null||inv.turbo<=0||t<me.boostUntil) return;
     inv.turbo--; setInv();
-    me.boostUntil=t+1.6; me.el.classList.add("boost");
+    me.boostUntil=t+1.5; me.el.classList.add("boost");
     flash("🚀 TURBO!"); SFX.step();
   }
 
@@ -1458,10 +1483,13 @@ function renderRace(){
       if(r.done!==null) return;
       let sp=r.speed;
       if(t<r.slowUntil)  sp*=0.42;
-      if(t<r.boostUntil) sp*=1.85; else if(r.me) r.el.classList.remove("boost");
+      if(t<r.boostUntil) sp*=1.7; else if(r.me) r.el.classList.remove("boost");
       if(!r.me){
         if(Math.random()<0.004){ r.lane=rnd(0,RACE.LANES-1); r.el.style.top=laneTop(r.lane); }
         sp*=0.97+Math.random()*0.06;
+        /* Gummiband: Zurückliegende holen etwas auf, das hält es spannend */
+        const abstand=me.d-r.d;
+        if(abstand>18) sp*=1.14; else if(abstand<-25) sp*=0.94;
       }
       r.d+=sp*dt;
       if(r.d>=RACE.D){ r.d=RACE.D; r.done=t; }
@@ -1475,8 +1503,8 @@ function renderRace(){
       if(Math.abs(dd)<reach && laneOk){
         o.gone=true; o.el.remove();
         if(o.kind==="star"){ picked++; me.boostUntil=Math.max(me.boostUntil,t+0.35); SFX.tap(); }
-        else if(o.kind==="box"){ if(Math.random()<0.5) inv.banane++; else inv.oel++; setInv(); SFX.step(); }
-        else { me.slowUntil=t+1.0; me.el.classList.add("spin"); setTimeout(()=>me.el.classList.remove("spin"),800); SFX.bad(); }
+        else if(o.kind==="box"){ if(Math.random()<0.4){ if(Math.random()<0.5) inv.banane++; else inv.oel++; } else inv.turbo++; setInv(); SFX.step(); }
+        else { me.slowUntil=t+1.4; me.el.classList.add("spin"); setTimeout(()=>me.el.classList.remove("spin"),800); SFX.bad(); }
       }
     });
 
@@ -1494,7 +1522,7 @@ function renderRace(){
     goal.style.left=gx+"px";
     goal.style.opacity = gx<W()+40 ? 1 : 0;
 
-    if(me.done!==null || t>75){
+    if(me.done!==null || t>160){
       vorbei=true;
       state.place = 1 + foes.filter(f=>f.done!==null).length;
       if(!state.bestPlace || state.place<state.bestPlace) state.bestPlace=state.place;
@@ -1515,7 +1543,7 @@ function renderResult(){
     if(!rennen || p<=2){ confetti(); SFX.win(); }
     say(state.gameSummary||"Geschafft");
   }
-  const emblem = rennen ? (["🥇","🥈","🥉","🏁"][p-1]) : (state.game==="angeln" ? "🎣" : "🚀");
+  const emblem = rennen ? (["🥇","🥈","🥉","🏁"][p-1]) : "🎣";
   const titel  = rennen ? (["Erster Platz!","Zweiter Platz!","Dritter Platz!","Angekommen!"][p-1]) : "Geschafft!";
   const s=h("div","start");
   s.innerHTML=`
@@ -1538,8 +1566,7 @@ function renderResult(){
    ============================================================ */
 const SPIELE=[
   {id:"rennen", em:"🏎️", name:"Autorennen",  info:c=>`${c} Turbos im Tank`},
-  {id:"angeln", em:"🎣", name:"Angeln",       info:c=>`${(25+1.5*c).toFixed(0)} Sekunden Zeit`},
-  {id:"rakete", em:"🚀", name:"Raketen-Flug", info:c=>`${1+Math.floor(c/3)} Schutzschilde`}
+  {id:"angeln", em:"🎣", name:"Angeln",       info:c=>`Angel-Stufe ${Math.max(1,Math.round(c/2))}`},
 ];
 
 function renderSpielwahl(){
@@ -1599,10 +1626,15 @@ function gameShell(titel, hinweis, init){
   window.addEventListener("resize",onResize);
 
   const spiel=init(ctx,dimFn,hud);
-  let tippen=false;
-  const onDown=e=>{ e.preventDefault(); if(spiel.tap && laeuft) spiel.tap(); };
+  const posVon=e=>{ const r=cv.getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top}; };
+  const onDown=e=>{ e.preventDefault(); if(spiel.tap && laeuft){ const p=posVon(e); spiel.tap(p.x,p.y); } };
+  const onMove=e=>{ if(e.buttons && spiel.zieh && laeuft){ const p=posVon(e); spiel.zieh(p.x,p.y); } };
   cv.addEventListener("pointerdown",onDown);
-  const onKey=e=>{ if(e.key===" "||e.key==="ArrowUp"){ e.preventDefault(); if(spiel.tap&&laeuft) spiel.tap(); } };
+  cv.addEventListener("pointermove",onMove);
+  const onKey=e=>{
+    if(!laeuft||!spiel.taste) return;
+    if(["ArrowLeft","ArrowRight","ArrowUp"," "].indexOf(e.key)>=0){ e.preventDefault(); spiel.taste(e.key); }
+  };
   window.addEventListener("keydown",onKey);
 
   let laeuft=false, last=null, n=3;
@@ -1617,6 +1649,7 @@ function gameShell(titel, hinweis, init){
     window.removeEventListener("resize",onResize);
     window.removeEventListener("keydown",onKey);
     cv.removeEventListener("pointerdown",onDown);
+    cv.removeEventListener("pointermove",onMove);
     laeuft=false;
   };
 
@@ -1654,91 +1687,156 @@ function stern(c,x,y,r,farbe){
 }
 
 /* ============================================================
-   ANGELN – Boot pendelt, Tippen wirft den Haken aus
+   ANGELN – 90 Sekunden, Haken steuerbar, Kombo, Krake
+   Tippen wirft aus. Während der Haken unten ist, lenkt Tippen
+   auf die linke oder rechte Bildhälfte (bzw. ← →) den Haken.
    ============================================================ */
 function renderAngeln(){
-  gameShell("🎣 Angeln","👆 Tippen zum Auswerfen", (c,dim,hud)=>{
-    const D=dim();
-    const zeitGesamt=25+1.5*state.correctCount;
-    let zeit=zeitGesamt, gefangen=0, beute=null;
-    let bootX=D.w*0.5, bootV=D.w*0.28, wasser=0;
+  gameShell("🎣 Angeln","👆 Tippen: auswerfen · links/rechts: lenken", (c,dim,hud)=>{
+    const DAUER=90;
+    const fangRadius=11+state.correctCount*0.9;      /* bessere Angel durch gutes Rechnen */
+    let zeit=DAUER, punkte=0, kombo=0, besteKombo=0, beute=null, blitz=0, blitzText="";
+    let bootX=null, bootV=110, wasser=0, tempoFaktor=1;
+    let hakenX=0, hakenY=0, hakenV=0, phase=0;       /* 0 wartet · 1 sinkt · 2 kommt hoch */
     const ARTEN=[
-      {f:"#ff8a2b", w:1, gr:1.0},
+      {f:"#ff8a2b", w:1, gr:1.00},
       {f:"#25c07a", w:1, gr:0.85},
-      {f:"#2f7ff0", w:1, gr:1.15},
-      {f:"#ffcc33", w:2, gr:0.8}      /* Goldfisch zählt doppelt */
+      {f:"#2f7ff0", w:2, gr:1.20},
+      {f:"#ffcc33", w:3, gr:0.75}                    /* klein, schnell, wertvoll */
     ];
-    const fische=[];
-    const neuerFisch=(D)=>{
+    const fische=[], blasen=[];
+    let krake=null, krakeTimer=8;
+
+    const neuerFisch=D=>{
       const links=Math.random()<0.5;
       const a=ARTEN[rnd(0,ARTEN.length-1)];
-      fische.push({x:links?-40:D.w+40, y:D.h*(0.35+Math.random()*0.55),
-        v:(links?1:-1)*(30+Math.random()*45), art:a, stiefel:Math.random()<0.16});
+      const stiefel=Math.random()<0.14;
+      fische.push({
+        x:links?-40:D.w+40,
+        y:D.h*(0.32+Math.random()*0.58),
+        v:(links?1:-1)*(38+Math.random()*55)*(stiefel?0.6:1)*(a.w>=3?1.5:1),
+        art:a, stiefel,
+        schwung:Math.random()*6
+      });
     };
-    for(let i=0;i<5;i++) neuerFisch(D);
-    /* Haken: 0 = wartet, 1 = sinkt, 2 = kommt hoch */
-    let hakenY=0, phase=0, hakenX=bootX;
+    const meldung=t=>{ blitzText=t; blitz=1.1; };
 
     return {
-      tap(){ if(phase===0){ phase=1; hakenX=bootX; hakenY=0; SFX.tap(); } },
+      tap(x,y){
+        const D=dim();
+        if(phase===0){ phase=1; hakenX=bootX; hakenY=0; hakenV=0; SFX.tap(); return; }
+        hakenV = x < D.w/2 ? -130 : 130;             /* lenken */
+      },
+      taste(k){
+        if(k===" "||k==="ArrowUp"){ if(phase===0){ phase=1; hakenX=bootX; hakenY=0; hakenV=0; SFX.tap(); } return; }
+        hakenV = k==="ArrowLeft" ? -130 : 130;
+      },
       tick(dt,dimF){
         const D=dimF();
+        if(bootX===null) bootX=D.w*0.5;
         zeit-=dt; wasser+=dt;
+        tempoFaktor=1+(1-zeit/DAUER)*0.6;            /* wird nach und nach flotter */
+        if(blitz>0) blitz-=dt;
+
         if(phase===0){
-          bootX+=bootV*dt;
+          bootX+=bootV*dt*tempoFaktor;
           if(bootX>D.w-30){ bootX=D.w-30; bootV*=-1; }
           if(bootX<30){ bootX=30; bootV*=-1; }
         }else if(phase===1){
-          hakenY+=D.h*0.55*dt;
-          if(hakenY>D.h-30) phase=2;
+          bootX+=(hakenX-bootX)*Math.min(1,dt*3.5);   /* Rute folgt dem Haken */
+          bootX=Math.max(30,Math.min(D.w-30,bootX));
+          hakenY+=D.h*0.5*dt;
+          hakenX+=hakenV*dt; hakenV*=0.92;
+          hakenX=Math.max(18,Math.min(D.w-18,hakenX));
+          if(hakenY>D.h-34) phase=2;
         }else{
-          hakenY-=D.h*0.75*dt;
+          bootX+=(hakenX-bootX)*Math.min(1,dt*3.5);
+          bootX=Math.max(30,Math.min(D.w-30,bootX));
+          hakenY-=D.h*0.8*dt;
+          hakenX+=hakenV*dt; hakenV*=0.9;
+          hakenX=Math.max(18,Math.min(D.w-18,hakenX));
           if(hakenY<=0){
             hakenY=0; phase=0;
             if(beute){
-              if(beute.stiefel){ zeit=Math.max(0,zeit-2); SFX.bad(); }
-              else { gefangen+=beute.art.w; SFX.good(); }
+              if(beute.stiefel){ kombo=0; zeit=Math.max(0,zeit-2); meldung("👢 −2 s"); SFX.bad(); }
+              else{
+                kombo++; besteKombo=Math.max(besteKombo,kombo);
+                const bonus=kombo>=3?2:(kombo===2?1:0);
+                punkte+=beute.art.w+bonus;
+                meldung(bonus?`+${beute.art.w+bonus}  ${kombo}er-Kombo!`:`+${beute.art.w}`);
+                SFX.good();
+              }
+              const i=fische.indexOf(beute); if(i>=0) fische.splice(i,1);
               beute=null;
             }
           }
         }
-        for(let i=fische.length-1;i>=0;i--){
-          const f=fische[i];
-          if(f===beute){ f.x=hakenX; f.y=hakenY+18; continue; }
-          f.x+=f.v*dt;
-          if(f.x<-60||f.x>D.w+60){ fische.splice(i,1); continue; }
-          if(phase===1 && !beute){
-            const gr=(f.stiefel?16:18*f.art.gr);
-            if(Math.abs(f.x-hakenX)<gr+10 && Math.abs(f.y-(hakenY+18))<gr){ beute=f; phase=2; }
+
+        /* Krake taucht ab und zu auf und klaut den Fang */
+        krakeTimer-=dt;
+        if(!krake && krakeTimer<=0){
+          const links=Math.random()<0.5;
+          krake={x:links?-50:D.w+50, y:D.h*(0.45+Math.random()*0.4), v:(links?1:-1)*46};
+          krakeTimer=10+Math.random()*8;
+        }
+        if(krake){
+          krake.x+=krake.v*dt*tempoFaktor;
+          if(krake.x<-80||krake.x>D.w+80) krake=null;
+          else if(phase>0 && Math.abs(krake.x-hakenX)<34 && Math.abs(krake.y-(hakenY+18))<30){
+            if(beute){ const i=fische.indexOf(beute); if(i>=0) fische.splice(i,1); beute=null; meldung("🐙 Fang geklaut!"); }
+            else meldung("🐙 Ausweichen!");
+            kombo=0; phase=2; SFX.bad(); krake.x+=krake.v>0?90:-90;
           }
         }
-        if(fische.length<6 && Math.random()<dt*1.6) neuerFisch(D);
-        hud.textContent=`⏱ ${Math.max(0,Math.ceil(zeit))}  🐟 ${gefangen}`;
-        if(zeit<=0){ endeSpiel(gefangen, `${gefangen} Fische gefangen`); return true; }
+
+        for(let i=fische.length-1;i>=0;i--){
+          const f=fische[i];
+          if(f===beute){ f.x=hakenX; f.y=hakenY+22; continue; }
+          f.schwung+=dt*3;
+          f.x+=f.v*dt*tempoFaktor;
+          f.y+=Math.sin(f.schwung)*8*dt;
+          if(f.x<-70||f.x>D.w+70){ fische.splice(i,1); continue; }
+          if(phase===1 && !beute){
+            const gr=(f.stiefel?15:17*f.art.gr);
+            if(Math.abs(f.x-hakenX)<gr+fangRadius && Math.abs(f.y-(hakenY+22))<gr+6){ beute=f; phase=2; }
+          }
+        }
+        if(fische.length<7 && Math.random()<dt*2.0) neuerFisch(D);
+        if(blasen.length<14 && Math.random()<dt*3) blasen.push({x:Math.random()*D.w, y:D.h, r:2+Math.random()*4});
+        blasen.forEach(b=>{ b.y-=22*dt; });
+        for(let i=blasen.length-1;i>=0;i--) if(blasen[i].y<D.h*0.2) blasen.splice(i,1);
+
+        hud.textContent=`⏱ ${Math.max(0,Math.ceil(zeit))}  🐟 ${punkte}`;
+        if(zeit<=0){
+          endeSpiel(punkte, `${punkte} Punkte gefischt${besteKombo>=3?` · beste Kombo: ${besteKombo}`:""}`);
+          return true;
+        }
         return false;
       },
       draw(dimF){
         const D=dimF();
-        /* Himmel und Wasser */
+        const wy=D.h*0.16;
         c.fillStyle="#bfe3ff"; c.fillRect(0,0,D.w,D.h);
-        const wy=D.h*0.18;
         c.fillStyle="#2f7ff0"; c.fillRect(0,wy,D.w,D.h-wy);
         c.fillStyle="#5aa4f7";
-        for(let i=0;i<D.w;i+=26){
-          c.beginPath();
-          c.arc(i+((wasser*18)%26), wy, 13, Math.PI, 0);
-          c.fill();
+        for(let i=-26;i<D.w+26;i+=26){
+          c.beginPath(); c.arc(i+((wasser*20)%26), wy, 13, Math.PI, 0); c.fill();
         }
-        c.globalAlpha=.25; c.fillStyle="#fff";
-        for(let i=0;i<5;i++) c.fillRect((i*97+wasser*12)%D.w, wy+30+i*38, 40, 3);
-        c.globalAlpha=1;
+        c.fillStyle="#ffffff33";
+        blasen.forEach(b=>{ c.beginPath(); c.arc(b.x,b.y,b.r,0,7); c.fill(); });
+        c.fillStyle="#1b5fbd";
+        for(let i=0;i<6;i++){
+          const x=(i*83+wasser*9)%(D.w+60)-30;
+          c.beginPath(); c.moveTo(x,D.h); c.quadraticCurveTo(x+8,D.h-40,x+2,D.h-64);
+          c.quadraticCurveTo(x-6,D.h-38,x+14,D.h); c.fill();
+        }
         /* Fische */
         fische.forEach(f=>{
           const r=(f.stiefel?15:17*f.art.gr), dir=f.v>0?1:-1;
           if(f.stiefel){
             c.fillStyle="#3b4a63";
-            roundRect(c,f.x-14,f.y-12,20,24,5); c.fill();
-            roundRect(c,f.x-14,f.y+6,30,10,5); c.fill();
+            roundRect(c,f.x-14,f.y-13,20,25,5); c.fill();
+            roundRect(c,f.x-14,f.y+6,31,11,5); c.fill();
           }else{
             c.fillStyle=f.art.f;
             c.beginPath(); c.ellipse(f.x,f.y,r,r*0.62,0,0,7); c.fill();
@@ -1747,134 +1845,58 @@ function renderAngeln(){
             c.lineTo(f.x-dir*(r+11),f.y-9);
             c.lineTo(f.x-dir*(r+11),f.y+9);
             c.closePath(); c.fill();
+            if(f.art.w>=3){ stern(c,f.x,f.y-r-7,5,"#ffd45e"); }
             c.fillStyle="#fff"; c.beginPath(); c.arc(f.x+dir*r*0.45,f.y-3,3.4,0,7); c.fill();
             c.fillStyle="#243352"; c.beginPath(); c.arc(f.x+dir*r*0.45,f.y-3,1.7,0,7); c.fill();
           }
         });
-        /* Schnur und Haken */
+        /* Krake */
+        if(krake){
+          c.fillStyle="#a855f7";
+          c.beginPath(); c.arc(krake.x,krake.y,17,Math.PI,0); c.fill();
+          for(let i=0;i<5;i++){
+            const bx=krake.x-14+i*7;
+            c.beginPath(); c.moveTo(bx,krake.y);
+            c.quadraticCurveTo(bx+(i%2?5:-5),krake.y+16,bx+(i%2?-3:3),krake.y+26);
+            c.lineWidth=5; c.strokeStyle="#a855f7"; c.lineCap="round"; c.stroke();
+          }
+          c.fillStyle="#fff";
+          c.beginPath(); c.arc(krake.x-6,krake.y-6,4,0,7); c.fill();
+          c.beginPath(); c.arc(krake.x+6,krake.y-6,4,0,7); c.fill();
+          c.fillStyle="#243352";
+          c.beginPath(); c.arc(krake.x-6,krake.y-6,2,0,7); c.fill();
+          c.beginPath(); c.arc(krake.x+6,krake.y-6,2,0,7); c.fill();
+        }
+        /* Schnur, Haken, Boot */
         const bx=phase===0?bootX:hakenX;
         c.strokeStyle="#ffffffcc"; c.lineWidth=2;
-        c.beginPath(); c.moveTo(bx,wy); c.lineTo(bx,wy+hakenY+14); c.stroke();
+        c.beginPath(); c.moveTo(phase===0?bootX:bootX, wy); c.lineTo(bx, wy+hakenY+16); c.stroke();
+        if(phase===1){
+          c.strokeStyle="#ffffff44"; c.lineWidth=2;
+          c.beginPath(); c.arc(bx,wy+hakenY+22,fangRadius+8,0,7); c.stroke();
+        }
         c.strokeStyle="#e8eef8"; c.lineWidth=3.5;
-        c.beginPath(); c.arc(bx,wy+hakenY+18,6,Math.PI*0.1,Math.PI*1.1); c.stroke();
-        /* Boot */
+        c.beginPath(); c.arc(bx,wy+hakenY+22,7,Math.PI*0.1,Math.PI*1.1); c.stroke();
         c.fillStyle="#8b5cf6";
-        roundRect(c,bx-34,wy-16,68,18,8); c.fill();
-        c.fillStyle="#ffd45e";
-        c.beginPath(); c.arc(bx,wy-24,11,0,7); c.fill();
+        roundRect(c,bootX-34,wy-16,68,18,8); c.fill();
+        c.fillStyle="#ffd45e"; c.beginPath(); c.arc(bootX,wy-24,11,0,7); c.fill();
         c.fillStyle="#243352";
-        c.beginPath(); c.arc(bx-4,wy-26,2,0,7); c.fill();
-        c.beginPath(); c.arc(bx+4,wy-26,2,0,7); c.fill();
-        /* Zeitbalken */
+        c.beginPath(); c.arc(bootX-4,wy-26,2,0,7); c.fill();
+        c.beginPath(); c.arc(bootX+4,wy-26,2,0,7); c.fill();
+        /* Zeitbalken und Kombo */
         c.fillStyle="#ffffff66"; roundRect(c,10,8,D.w-20,9,5); c.fill();
-        c.fillStyle="#25c07a"; roundRect(c,10,8,Math.max(0,(D.w-20)*(zeit/zeitGesamt)),9,5); c.fill();
-      }
-    };
-  });
-}
-
-/* ============================================================
-   RAKETEN-FLUG – Tippen lässt die Rakete steigen
-   ============================================================ */
-function renderRakete(){
-  gameShell("🚀 Raketen-Flug","👆 Tippen zum Steigen", (c,dim,hud)=>{
-    const D0=dim();
-    const schildeStart=1+Math.floor(state.correctCount/3);
-    const luecke=0.30+0.022*state.correctCount;      /* Anteil der Höhe */
-    let y=D0.h*0.5, vy=0, weg=0, schilde=schildeStart, sterne=0, unverwundbar=0;
-    const ZIEL=100;
-    const tore=[], sternchen=[], staub=[];
-    for(let i=0;i<40;i++) staub.push({x:Math.random(),y:Math.random(),r:Math.random()*1.6+0.5});
-    let naechstesTor=12;
-
-    return {
-      tap(){ vy=-235; },
-      tick(dt,dimF){
-        const D=dimF();
-        const tempo=26;
-        weg+=tempo*dt;
-        vy+=560*dt; y+=vy*dt;
-        if(y<16){ y=16; vy=0; }
-        if(y>D.h-16){ y=D.h-16; vy=0; }
-        if(unverwundbar>0) unverwundbar-=dt;
-
-        if(weg>naechstesTor && weg<ZIEL-8){
-          naechstesTor+=9;
-          const mitte=0.18+Math.random()*0.64;
-          tore.push({d:weg+13, mitte, getroffen:false});
-          if(Math.random()<0.75) sternchen.push({d:weg+17.5, y:(0.15+Math.random()*0.7), weg:false});
+        c.fillStyle=zeit<15?"#f2557a":"#25c07a";
+        roundRect(c,10,8,Math.max(0,(D.w-20)*(zeit/DAUER)),9,5); c.fill();
+        if(kombo>=2){
+          c.fillStyle="#ffd45e"; c.font="bold 15px system-ui"; c.textAlign="left";
+          c.fillText(`${kombo}er-Kombo`,12,36);
         }
-        const ppu=D.w/26;
-        const xVon=d=>D.w*0.26+(d-weg)*ppu;
-
-        tore.forEach(t=>{
-          const x=xVon(t.d);
-          if(!t.getroffen && Math.abs(x-D.w*0.26)<20 && unverwundbar<=0){
-            const halb=D.h*luecke/2, m=D.h*t.mitte;
-            if(y<m-halb || y>m+halb){
-              t.getroffen=true; schilde--; unverwundbar=1.2; SFX.bad();
-              if(navigator.vibrate) try{ navigator.vibrate(70); }catch(e){}
-            }
-          }
-        });
-        sternchen.forEach(s=>{
-          if(s.weg) return;
-          const x=xVon(s.d);
-          if(Math.abs(x-D.w*0.26)<22 && Math.abs(y-D.h*s.y)<26){ s.weg=true; sterne++; SFX.tap(); }
-        });
-        while(tore.length && xVon(tore[0].d)<-60) tore.shift();
-        while(sternchen.length && xVon(sternchen[0].d)<-60) sternchen.shift();
-
-        hud.textContent=`${"🛡".repeat(Math.max(0,schilde))}  ⭐ ${sterne}`;
-        if(schilde<=0){ endeSpiel(sterne, `${Math.round(weg/ZIEL*100)}% der Strecke geschafft`); return true; }
-        if(weg>=ZIEL){ endeSpiel(sterne+3, "Ziel erreicht!"); return true; }
-        return false;
-      },
-      draw(dimF){
-        const D=dimF();
-        c.fillStyle="#1b2233"; c.fillRect(0,0,D.w,D.h);
-        c.fillStyle="#ffffff";
-        staub.forEach(s=>{
-          const x=(s.x*D.w-weg*6)%D.w;
-          c.globalAlpha=.5; c.beginPath(); c.arc(x<0?x+D.w:x, s.y*D.h, s.r, 0, 7); c.fill();
-        });
-        c.globalAlpha=1;
-        const ppu=D.w/26, xVon=d=>D.w*0.26+(d-weg)*ppu, rx=D.w*0.26;
-        /* Tore */
-        tore.forEach(t=>{
-          const x=xVon(t.d), halb=D.h*luecke/2, m=D.h*t.mitte;
-          c.fillStyle=t.getroffen?"#5c6b85":"#8b5cf6";
-          roundRect(c,x-16,-10,32,m-halb+10,10); c.fill();
-          roundRect(c,x-16,m+halb,32,D.h-(m+halb)+10,10); c.fill();
-          c.fillStyle="#ffffff22";
-          roundRect(c,x-10,m-halb-26,20,16,6); c.fill();
-        });
-        /* Sterne */
-        sternchen.forEach(s=>{ if(!s.weg) stern(c,xVon(s.d),D.h*s.y,11,"#ffd45e"); });
-        /* Rakete */
-        c.save(); c.translate(rx,y);
-        c.rotate(Math.max(-0.5,Math.min(0.6,vy/520)));
-        if(unverwundbar>0 && Math.floor(unverwundbar*10)%2===0) c.globalAlpha=.4;
-        if(vy<0){
-          c.fillStyle="#ff8a2b"; c.beginPath();
-          c.moveTo(-16,-6); c.lineTo(-32,0); c.lineTo(-16,6); c.closePath(); c.fill();
-          c.fillStyle="#ffd45e"; c.beginPath();
-          c.moveTo(-16,-3); c.lineTo(-26,0); c.lineTo(-16,3); c.closePath(); c.fill();
+        if(blitz>0){
+          c.globalAlpha=Math.min(1,blitz);
+          c.fillStyle="#fff"; c.font="bold 20px system-ui"; c.textAlign="center";
+          c.fillText(blitzText,D.w/2,D.h*0.12);
+          c.globalAlpha=1;
         }
-        c.fillStyle="#ff5d8f";
-        c.beginPath(); c.moveTo(-14,-9); c.lineTo(-22,-16); c.lineTo(-10,-9); c.closePath(); c.fill();
-        c.beginPath(); c.moveTo(-14,9); c.lineTo(-22,16); c.lineTo(-10,9); c.closePath(); c.fill();
-        c.fillStyle="#eef3fb";
-        c.beginPath();
-        c.moveTo(22,0); c.quadraticCurveTo(6,-12,-16,-9);
-        c.lineTo(-16,9); c.quadraticCurveTo(6,12,22,0); c.closePath(); c.fill();
-        c.fillStyle="#2f7ff0"; c.beginPath(); c.arc(4,0,5.5,0,7); c.fill();
-        c.restore(); c.globalAlpha=1;
-        /* Streckenbalken */
-        c.fillStyle="#ffffff33"; roundRect(c,10,8,D.w-20,9,5); c.fill();
-        c.fillStyle="#25c07a"; roundRect(c,10,8,Math.max(0,(D.w-20)*Math.min(1,weg/ZIEL)),9,5); c.fill();
-        c.fillStyle="#fff"; c.font="bold 13px system-ui"; c.textAlign="right";
-        c.fillText("🏁",D.w-14,26);
       }
     };
   });
