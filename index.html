@@ -350,7 +350,7 @@ const STRATEGIES = {
   umdrehen:  {id:"umdrehen",  label:"Umdrehen",   color:"#00b8a9", icon:ICON.umdrehen,   spoken:"Umdrehen"}
 };
 const STRAT_IDS = Object.keys(STRATEGIES);
-const VERSION = "v10";   /* bei jeder Auslieferung hochzählen – im Elternbereich sichtbar */
+const VERSION = "v11";   /* bei jeder Auslieferung hochzählen – im Elternbereich sichtbar */
 
 /* ============================================================
    2) AUFGABEN UND STRATEGIEN – getrennt voneinander
@@ -419,11 +419,13 @@ const STRAT_LOGIC = {
   /* --- Zerlegen: 17 + 2 → 10 + 7 + 2 ----------------------- */
   zerlegen:{
     passt(t){
+      /* Jede Aufgabe mit einer zweistelligen Zahl lässt sich zerlegen –
+         auch mit Zehnerübergang (11 − 2 → 10 + 1 − 2 = 9). */
       if(t.type==="plus"){
         const big=Math.max(t.a,t.b), small=Math.min(t.a,t.b);
-        return big>=11 && big<=19 && small>=1 && small<=9 && (big-10)+small<=9;
+        return big>=11 && big<=19 && small>=1 && small<=9;
       }
-      if(t.type==="minus") return t.a>=11 && t.a<=19 && t.b>=1 && t.b<=t.a-10;
+      if(t.type==="minus") return t.a>=11 && t.a<=19 && t.b>=1 && t.b<=9;
       return false;
     },
     bau(t){
@@ -619,21 +621,24 @@ const startView = t => ({rows:[baseRow(t)], cells:()=>cellArray(), chips:noChips
 const SICHTBAR=["ten","one","add","res"];
 function buildView(t,id){
   const b=STRAT_LOGIC[id].bau(t);
+  const rows=[baseRow(t)].concat(b.extra);
   /* Schritt 0 ist immer hilfsmittelfrei – hier strukturell abgesichert */
   const cells = step => step<1 ? cellArray() : b.cells(step);
   /* Ein Chip beschriftet immer genau das, was in seiner Reihe zu sehen ist.
-     Die Strategie bestimmt nur, OB und in welcher Farbe – die Zahl wird gezählt. */
+     Die Strategie bestimmt nur, OB und in welcher Farbe – die Zahl wird gezählt.
+     Und keine Beschriftung darf das Ergebnis vorwegnehmen. */
   const chips = step => {
     if(step<1) return noChips();
-    const c=cells(step);
+    const c=cells(step), geloest=step>=rows.length;
     return b.chips(step).map((ch,r)=>{
       if(!ch) return null;
       const n=c.slice(r*10,r*10+10).filter(x=>SICHTBAR.indexOf(x)>=0).length;
+      if(n===0) return null;
+      if(!geloest && n===t.res && n!==t.a && n!==t.b) return null;
       return {v:n, c:ch.c||""};
     });
   };
-  return {rows:[baseRow(t)].concat(b.extra), cells, chips,
-          partwhole:b.partwhole, fillMystery:b.fillMystery};
+  return {rows, cells, chips, partwhole:b.partwhole, fillMystery:b.fillMystery};
 }
 
 /* ============================================================
@@ -650,10 +655,10 @@ const SAMPLER={
   },
   zerlegen(){
     if(Math.random()<0.5){
-      const a=rnd(11,18), e=a-10, b=rnd(1,9-e);
+      const a=rnd(11,18), b=rnd(1,Math.min(9,20-a));
       return Math.random()<0.25 ? T("plus",b,a) : T("plus",a,b);
     }
-    const a=rnd(12,19), b=rnd(1,a-10);
+    const a=rnd(11,19), b=rnd(1,9);
     return T("minus",a,b);
   },
   zehner(){
