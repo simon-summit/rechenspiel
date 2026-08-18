@@ -313,11 +313,15 @@ const STRATEGIES = {
   auswendig: {id:"auswendig", label:"Weiß ich!",  color:"#f5a623", icon:ICON.auswendig,  spoken:"Weiß ich auswendig"},
   zerlegen:  {id:"zerlegen",  label:"Zerlegen",   color:"#8b5cf6", icon:ICON.zerlegen,   spoken:"Zerlegen"},
   zehner:    {id:"zehner",    label:"Zum Zehner",color:"#25c07a", icon:ICON.zehner,     spoken:"bis zum Zehner rechnen"},
+  /* "Fast Zehn" ist vorerst deaktiviert. Zum Wiedereinschalten einfach
+     die folgende Zeile entkommentieren – Logik und Sampler sind vorhanden.
   fastzehn:  {id:"fastzehn",  label:"Fast Zehn",  color:"#2f7ff0", icon:ICON.fastzehn,   spoken:"Fast zehn"},
+  */
   verdoppeln:{id:"verdoppeln",label:"Verdoppeln", color:"#ff5d8f", icon:ICON.verdoppeln, spoken:"Verdoppeln"},
   umdrehen:  {id:"umdrehen",  label:"Umdrehen",   color:"#00b8a9", icon:ICON.umdrehen,   spoken:"Umdrehen"}
 };
 const STRAT_IDS = Object.keys(STRATEGIES);
+const VERSION = "v6";   /* bei jeder Auslieferung hochzählen – im Elternbereich sichtbar */
 
 /* ============================================================
    2) AUFGABEN UND STRATEGIEN – getrennt voneinander
@@ -822,7 +826,8 @@ function renderStart(){
   sb.onclick=()=>{state.sound=!state.sound; persist(); render();};
   const pb=h("button","big-btn ghostbtn","👨‍👩‍👦 Für Eltern"); pb.onclick=openParents;
   row2.appendChild(sb); row2.appendChild(pb); s.appendChild(row2);
-  s.appendChild(h("div","",`<div style="margin-top:2px;font-size:20px;font-weight:900;color:#f5a623">⭐ ${state.totalStars}</div>`));
+  s.appendChild(h("div","",`<div style="margin-top:2px;font-size:20px;font-weight:900;color:#f5a623">⭐ ${state.totalStars}</div>
+    <div style="font-size:11px;font-weight:800;color:#c3cddd;margin-top:2px">${VERSION}</div>`));
   app.appendChild(s);
 }
 
@@ -1458,7 +1463,7 @@ function openParents(){
     : `<span style="color:#7186a8;font-weight:700">Noch keine Runde beendet.</span>`;
 
   p.innerHTML=`<h2>Fortschritt</h2>
-    <p style="color:#7186a8;font-weight:700;margin-top:0">Level ${state.level} · ⭐ ${state.totalStars} gesammelt${state.bestPlace?` · beste Platzierung: ${state.bestPlace}.`:""}</p>
+    <p style="color:#7186a8;font-weight:700;margin-top:0">Level ${state.level} · ⭐ ${state.totalStars} gesammelt${state.bestPlace?` · beste Platzierung: ${state.bestPlace}.`:""} · <span style="color:#b9c4d8">Version ${VERSION}</span></p>
     <div class="plist">${rows}</div>
     <h3>Stolperaufgaben</h3><div class="errlist">${errs}</div>
     <h3>Letzte Runden</h3><div class="sesslist">${sess}</div>
